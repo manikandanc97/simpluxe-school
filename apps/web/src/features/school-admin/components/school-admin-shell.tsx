@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Settings,
+  UserRoundCheck,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -97,6 +98,11 @@ const SCHOOL_ADMIN_NAV_GROUPS: SchoolAdminNavGroup[] = [
     label: "MANAGEMENT",
     items: [
       { title: "Teachers", href: "/school-admin/teachers", icon: Users },
+      {
+        title: "Parents",
+        href: "/school-admin/parents",
+        icon: UserRoundCheck,
+      },
       { title: "Reports", href: "/school-admin#reports", icon: FileText },
       {
         title: "School Settings",

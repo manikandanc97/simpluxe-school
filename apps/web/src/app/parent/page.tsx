@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { PortalPlaceholder } from "@/features/portals/components/portal-placeholder";
+import { ParentWorkspaceView } from "@/features/parent/components/parent-workspace-view";
 import { requireParentSession } from "@/lib/auth/server-session";
 
 function deriveInitials(name: string, email: string): string {
@@ -24,16 +24,25 @@ async function AuthenticatedParentPortal() {
       ? rawUser.fullName.trim()
       : "Parent";
   const email = typeof rawUser.email === "string" ? rawUser.email : "";
+  const membership = session.tenant.memberships.find(
+    (item) =>
+      item.schoolId === session.tenant.activeSchoolId &&
+      item.role === "PARENT",
+  );
 
   return (
-    <PortalPlaceholder
-      portalId="parent"
+    <ParentWorkspaceView
       userDisplay={{
         name,
         email,
         role: "Parent",
         initials: deriveInitials(name, email),
       }}
+      schoolName={
+        typeof membership?.schoolName === "string"
+          ? membership.schoolName
+          : "School"
+      }
       logoutRedirectTo="/"
     />
   );

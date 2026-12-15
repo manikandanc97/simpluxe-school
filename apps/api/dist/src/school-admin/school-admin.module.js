@@ -11,6 +11,8 @@ import { AcademicYearsController } from './academic-years.controller.js';
 import { AcademicYearsService } from './academic-years.service.js';
 import { ClassesController } from './classes.controller.js';
 import { ClassesService } from './classes.service.js';
+import { ParentsController } from './parents.controller.js';
+import { ParentsService } from './parents.service.js';
 import { SectionsController } from './sections.controller.js';
 import { StudentsController } from './students.controller.js';
 import { StudentsService } from './students.service.js';
@@ -24,6 +26,7 @@ SchoolAdminModule = __decorate([
         controllers: [
             AcademicYearsController,
             ClassesController,
+            ParentsController,
             SectionsController,
             StudentsController,
             TeachersController,
@@ -31,6 +34,7 @@ SchoolAdminModule = __decorate([
         providers: [
             AcademicYearsService,
             ClassesService,
+            ParentsService,
             StudentsService,
             TeachersService,
         ],
