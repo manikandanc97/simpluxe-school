@@ -15,7 +15,10 @@ import {
 import { SupabaseClientsService } from '../auth/supabase-clients.service.js';
 import {
   buildUserEncryptionData,
+  computeTeacherEmployeeIdHash,
+  decryptTeacherEmployeeId,
   decryptUserFields,
+  encryptTeacherEmployeeId,
 } from '../crypto/encrypted-fields.helper.js';
 import { EncryptionService } from '../crypto/encryption.service.js';
 import { TenantContextService } from '../tenant/tenant-context.service.js';
@@ -46,6 +49,7 @@ export interface TeacherItem {
   id: string;
   membershipId: string;
   fullName: string;
+  employeeId: string | null;
   email: string;
   phone: string | null;
   membershipStatus: MembershipStatus;
@@ -88,6 +92,32 @@ export class TeachersService {
       field: 'email',
       normalization: 'email',
     });
+  }
+
+  private async assertUniqueEmployeeId(
+    tx: Prisma.TransactionClient,
+    schoolId: string,
+    employeeId: string,
+    excludeMembershipId?: string,
+  ): Promise<void> {
+    const employeeIdHash = computeTeacherEmployeeIdHash(
+      this.encryptionService,
+      schoolId,
+      employeeId,
+    );
+    const existing = await tx.schoolMembership.findFirst({
+      where: {
+        schoolId,
+        employeeIdHash,
+        ...(excludeMembershipId ? { id: { not: excludeMembershipId } } : {}),
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new ConflictException(
+        'A teacher with this Employee ID already exists in this school.',
+      );
+    }
   }
 
   private async resolveAcademicYears(
@@ -167,6 +197,8 @@ export class TeachersService {
         select: {
           id: true,
           status: true,
+          employeeIdEncrypted: true,
+          employeeIdHash: true,
           createdAt: true,
           updatedAt: true,
           user: {
@@ -211,34 +243,46 @@ export class TeachersService {
         },
       });
 
-      const allTeachers: TeacherItem[] = memberships.map((membership) => {
-        const user = decryptUserFields(
-          this.encryptionService,
-          membership.user,
-        );
-        const rawAssignments = Array.isArray(membership.teacherAssignments)
-          ? membership.teacherAssignments
-          : [];
-        return {
-          id: membership.user.id,
-          membershipId: membership.id,
-          fullName: user.fullName,
-          email: user.email,
-          phone: user.phone,
-          membershipStatus: membership.status,
-          createdAt: membership.createdAt,
-          updatedAt: membership.updatedAt,
-          assignments: rawAssignments.map((assignment) =>
-            this.mapAssignment(assignment),
-          ),
-        };
-      });
+      const allTeachers: Array<TeacherItem & { _employeeIdHash: string | null }> =
+        memberships.map((membership) => {
+          const user = decryptUserFields(
+            this.encryptionService,
+            membership.user,
+          );
+          const employeeId = decryptTeacherEmployeeId(
+            this.encryptionService,
+            schoolId,
+            membership.id,
+            membership.employeeIdEncrypted,
+          );
+          const rawAssignments = Array.isArray(membership.teacherAssignments)
+            ? membership.teacherAssignments
+            : [];
+          return {
+            id: membership.user.id,
+            membershipId: membership.id,
+            fullName: user.fullName,
+            employeeId,
+            email: user.email,
+            phone: user.phone,
+            membershipStatus: membership.status,
+            createdAt: membership.createdAt,
+            updatedAt: membership.updatedAt,
+            assignments: rawAssignments.map((assignment) =>
+              this.mapAssignment(assignment),
+            ),
+            _employeeIdHash: membership.employeeIdHash ?? null,
+          };
+        });
+
+      const activeTeachersCount = allTeachers.filter(
+        (teacher) => teacher.membershipStatus === MembershipStatus.ACTIVE,
+      ).length;
 
       const summary = {
         totalTeachers: allTeachers.length,
-        activeTeachers: allTeachers.filter(
-          (teacher) => teacher.membershipStatus === MembershipStatus.ACTIVE,
-        ).length,
+        activeTeachers: activeTeachersCount,
+        inactiveTeachers: allTeachers.length - activeTeachersCount,
         suspendedTeachers: allTeachers.filter(
           (teacher) => teacher.membershipStatus === MembershipStatus.SUSPENDED,
         ).length,
@@ -251,7 +295,15 @@ export class TeachersService {
       };
 
       const statusFilter = query.status ?? TeacherStatusFilter.ALL;
-      const searchTerm = query.search?.trim().toLowerCase() ?? '';
+      const searchRaw = query.search?.trim() ?? '';
+      const searchTerm = searchRaw.toLowerCase();
+      const searchEmployeeIdHash = searchRaw
+        ? computeTeacherEmployeeIdHash(
+            this.encryptionService,
+            schoolId,
+            searchRaw,
+          )
+        : null;
 
       const filtered = allTeachers.filter((teacher) => {
         if (
@@ -261,8 +313,15 @@ export class TeachersService {
           return false;
         }
         if (!searchTerm) return true;
+        if (
+          searchEmployeeIdHash &&
+          teacher._employeeIdHash === searchEmployeeIdHash
+        ) {
+          return true;
+        }
         return (
           teacher.fullName.toLowerCase().includes(searchTerm) ||
+          (teacher.employeeId?.toLowerCase().includes(searchTerm) ?? false) ||
           teacher.email.toLowerCase().includes(searchTerm) ||
           (teacher.phone?.toLowerCase().includes(searchTerm) ?? false) ||
           teacher.assignments.some(
@@ -279,7 +338,9 @@ export class TeachersService {
       const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
       const page = Math.min(query.page ?? 1, totalPages);
       const startIndex = (page - 1) * pageSize;
-      const items = filtered.slice(startIndex, startIndex + pageSize);
+      const items: TeacherItem[] = filtered
+        .slice(startIndex, startIndex + pageSize)
+        .map(({ _employeeIdHash: _hash, ...item }) => item);
 
       return {
         academicYears,
@@ -319,6 +380,7 @@ export class TeachersService {
         select: {
           id: true,
           status: true,
+          employeeIdEncrypted: true,
           createdAt: true,
           updatedAt: true,
           user: {
@@ -368,6 +430,12 @@ export class TeachersService {
       }
 
       const user = decryptUserFields(this.encryptionService, membership.user);
+      const employeeId = decryptTeacherEmployeeId(
+        this.encryptionService,
+        schoolId,
+        membership.id,
+        membership.employeeIdEncrypted,
+      );
       const rawAssignments = Array.isArray(membership.teacherAssignments)
         ? membership.teacherAssignments
         : [];
@@ -376,6 +444,7 @@ export class TeachersService {
         id: membership.user.id,
         membershipId: membership.id,
         fullName: user.fullName,
+        employeeId,
         email: user.email,
         phone: user.phone,
         membershipStatus: membership.status,
@@ -392,6 +461,7 @@ export class TeachersService {
     const schoolId = this.assertSchoolAdmin(tenant);
     const email = dto.email.trim().toLowerCase();
     const emailHash = this.emailHash(email);
+    const employeeId = dto.employeeId.trim();
 
     const preflight = await this.tenantContextService.runInContext(
       tenant,
@@ -415,6 +485,9 @@ export class TeachersService {
             },
           }),
         ]);
+        if (school) {
+          await this.assertUniqueEmployeeId(tx, schoolId, employeeId);
+        }
         return { school, user };
       },
     );
@@ -448,12 +521,23 @@ export class TeachersService {
         return await this.tenantContextService.runInContext(
           tenant,
           async (tx) => {
+            await this.assertUniqueEmployeeId(tx, schoolId, employeeId);
+            const membershipId = randomUUID();
+            const employeeEnc = encryptTeacherEmployeeId(
+              this.encryptionService,
+              schoolId,
+              membershipId,
+              employeeId,
+            );
             const membership = await tx.schoolMembership.create({
               data: {
+                id: membershipId,
                 schoolId,
                 userId: preflight.user!.id,
                 role: MembershipRole.TEACHER,
                 status: MembershipStatus.ACTIVE,
+                employeeIdEncrypted: employeeEnc.employeeIdEncrypted,
+                employeeIdHash: employeeEnc.employeeIdHash,
                 invitedBy: tenant.user.id,
               },
             });
@@ -477,6 +561,7 @@ export class TeachersService {
               id: preflight.user!.id,
               membershipId: membership.id,
               fullName: existingUser.fullName,
+              employeeId,
               email: existingUser.email,
               phone: existingUser.phone,
               membershipStatus: membership.status,
@@ -490,7 +575,7 @@ export class TeachersService {
       } catch (error) {
         if (isUniqueConstraintError(error)) {
           throw new ConflictException(
-            'This user already has a Teacher membership for this school.',
+            'This user or Employee ID already exists for this school.',
           );
         }
         throw error;
@@ -540,6 +625,15 @@ export class TeachersService {
             throw new NotFoundException('School not found.');
           }
 
+          await this.assertUniqueEmployeeId(tx, schoolId, employeeId);
+          const membershipId = randomUUID();
+          const employeeEnc = encryptTeacherEmployeeId(
+            this.encryptionService,
+            schoolId,
+            membershipId,
+            employeeId,
+          );
+
           const user = await tx.user.create({
             data: {
               id: authUserId,
@@ -551,10 +645,13 @@ export class TeachersService {
 
           const membership = await tx.schoolMembership.create({
             data: {
+              id: membershipId,
               schoolId,
               userId: user.id,
               role: MembershipRole.TEACHER,
               status: MembershipStatus.ACTIVE,
+              employeeIdEncrypted: employeeEnc.employeeIdEncrypted,
+              employeeIdHash: employeeEnc.employeeIdHash,
               invitedBy: tenant.user.id,
             },
           });
@@ -579,6 +676,7 @@ export class TeachersService {
             id: user.id,
             membershipId: membership.id,
             fullName: dto.fullName,
+            employeeId,
             email,
             phone: dto.phone ?? null,
             membershipStatus: membership.status,
@@ -640,6 +738,7 @@ export class TeachersService {
         select: {
           id: true,
           status: true,
+          employeeIdEncrypted: true,
           createdAt: true,
           updatedAt: true,
           user: {
@@ -665,6 +764,12 @@ export class TeachersService {
         this.encryptionService,
         existing.user,
       );
+      const currentEmployeeId = decryptTeacherEmployeeId(
+        this.encryptionService,
+        schoolId,
+        existing.id,
+        existing.employeeIdEncrypted,
+      );
       const nextPhone = dto.phone === undefined ? currentUser.phone : dto.phone;
       const encryptedUpdate = buildUserEncryptionData(
         this.encryptionService,
@@ -675,6 +780,40 @@ export class TeachersService {
           phone: nextPhone,
         },
       );
+
+      let nextEmployeeId = currentEmployeeId;
+      if (dto.employeeId !== undefined) {
+        const trimmedEmployeeId = dto.employeeId.trim();
+        await this.assertUniqueEmployeeId(
+          tx,
+          schoolId,
+          trimmedEmployeeId,
+          existing.id,
+        );
+        const employeeEnc = encryptTeacherEmployeeId(
+          this.encryptionService,
+          schoolId,
+          existing.id,
+          trimmedEmployeeId,
+        );
+        try {
+          await tx.schoolMembership.update({
+            where: { id: existing.id },
+            data: {
+              employeeIdEncrypted: employeeEnc.employeeIdEncrypted,
+              employeeIdHash: employeeEnc.employeeIdHash,
+            },
+          });
+        } catch (error) {
+          if (isUniqueConstraintError(error)) {
+            throw new ConflictException(
+              'A teacher with this Employee ID already exists in this school.',
+            );
+          }
+          throw error;
+        }
+        nextEmployeeId = trimmedEmployeeId;
+      }
 
       await tx.user.update({
         where: { id: existing.user.id },
@@ -690,7 +829,11 @@ export class TeachersService {
           entityId: existing.id,
           metadata: this.encryptionService.sanitizeAuditMetadata({
             role: MembershipRole.TEACHER,
-            updatedFields: ['fullName', ...(dto.phone !== undefined ? ['phone'] : [])],
+            updatedFields: [
+              'fullName',
+              ...(dto.employeeId !== undefined ? ['employeeId'] : []),
+              ...(dto.phone !== undefined ? ['phone'] : []),
+            ],
           }) as Prisma.InputJsonValue,
         },
       });
@@ -699,6 +842,7 @@ export class TeachersService {
         id: existing.user.id,
         membershipId: existing.id,
         fullName: dto.fullName,
+        employeeId: nextEmployeeId,
         email: currentUser.email,
         phone: nextPhone,
         membershipStatus: existing.status,
@@ -733,6 +877,7 @@ export class TeachersService {
         select: {
           id: true,
           status: true,
+          employeeIdEncrypted: true,
           createdAt: true,
           updatedAt: true,
           user: {
@@ -796,10 +941,17 @@ export class TeachersService {
       }
 
       const user = decryptUserFields(this.encryptionService, existing.user);
+      const employeeId = decryptTeacherEmployeeId(
+        this.encryptionService,
+        schoolId,
+        membership.id,
+        existing.employeeIdEncrypted,
+      );
       return {
         id: existing.user.id,
         membershipId: membership.id,
         fullName: user.fullName,
+        employeeId,
         email: user.email,
         phone: user.phone,
         membershipStatus: membership.status,

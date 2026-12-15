@@ -131,6 +131,24 @@ describe('rotateEncryptionKeys', () => {
         findMany: vi.fn().mockResolvedValueOnce([]),
         update: vi.fn(),
       },
+      schoolMembership: {
+        findMany: vi
+          .fn()
+          .mockResolvedValueOnce([
+            {
+              id: '44444444-4444-4444-8444-444444444444',
+              schoolId,
+              employeeIdEncrypted: v1Enc.encrypt('EMP-001', {
+                tenantId: schoolId,
+                entity: 'school_membership',
+                recordId: '44444444-4444-4444-8444-444444444444',
+                field: 'employeeId',
+              }),
+            },
+          ])
+          .mockResolvedValueOnce([]),
+        update: vi.fn().mockResolvedValue({}),
+      },
     } as unknown as PrismaClient;
 
     const summary = await rotateEncryptionKeys(mockPrisma, v2Enc, {
@@ -144,6 +162,7 @@ describe('rotateEncryptionKeys', () => {
     });
     expect(summary.users.rotated).toBe(1);
     expect(summary.students.rotated).toBe(1);
+    expect(summary.schoolMemberships.rotated).toBe(1);
 
     const rotatedUser = userUpdate.mock.calls[0][0].data as Record<string, string>;
     expect(rotatedUser.emailEncrypted.startsWith('enc:v2:')).toBe(true);

@@ -131,14 +131,16 @@ model User {
 }
 
 model SchoolMembership {
-  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId  String           @map("school_id") @db.Uuid
-  userId    String           @map("user_id") @db.Uuid
-  role      MembershipRole
-  status    MembershipStatus @default(ACTIVE)
-  invitedBy String?          @map("invited_by") @db.Uuid
-  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId            String           @map("school_id") @db.Uuid
+  userId              String           @map("user_id") @db.Uuid
+  role                MembershipRole
+  status              MembershipStatus @default(ACTIVE)
+  employeeIdEncrypted String?          @map("employee_id_encrypted")
+  employeeIdHash      String?          @map("employee_id_hash")
+  invitedBy           String?          @map("invited_by") @db.Uuid
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   school        School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   user          User   @relation(fields: [userId], references: [id], onDelete: Restrict)

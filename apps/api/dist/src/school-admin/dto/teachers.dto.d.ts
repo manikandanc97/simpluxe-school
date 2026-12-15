@@ -14,11 +14,13 @@ export declare class ListTeachersQueryDto {
 }
 export declare class CreateTeacherDto {
     fullName: string;
+    employeeId: string;
     email: string;
     phone?: string | null;
 }
 export declare class UpdateTeacherDto {
     fullName: string;
+    employeeId?: string;
     phone?: string | null;
 }
 export declare class UpdateTeacherStatusDto {

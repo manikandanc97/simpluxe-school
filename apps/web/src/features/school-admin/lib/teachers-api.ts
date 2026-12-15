@@ -23,6 +23,7 @@ export interface TeacherItem {
   id: string;
   membershipId: string;
   fullName: string;
+  employeeId: string | null;
   email: string;
   phone: string | null;
   membershipStatus: TeacherMembershipStatus;
@@ -38,6 +39,7 @@ export interface TeachersResponse {
   summary: {
     totalTeachers: number;
     activeTeachers: number;
+    inactiveTeachers: number;
     suspendedTeachers: number;
     invitedTeachers: number;
     assignedTeachersInYear: number;
@@ -61,12 +63,14 @@ export interface ListTeachersParams {
 
 export interface CreateTeacherInput {
   fullName: string;
+  employeeId: string;
   email: string;
   phone?: string | null;
 }
 
 export interface UpdateTeacherInput {
   fullName: string;
+  employeeId?: string;
   phone?: string | null;
 }
 

@@ -11,6 +11,7 @@ export async function rotateEncryptionKeys(prisma, encryption, options = {}) {
     const summary = {
         schools: emptyStats(),
         users: emptyStats(),
+        schoolMemberships: emptyStats(),
         students: emptyStats(),
         studentEnrollments: emptyStats(),
     };
@@ -189,6 +190,44 @@ export async function rotateEncryptionKeys(prisma, encryption, options = {}) {
                 });
             }
             summary.studentEnrollments.rotated += 1;
+        }
+    }
+    let membershipCursor;
+    while (true) {
+        const rows = await prisma.schoolMembership.findMany({
+            take: batchSize,
+            ...(membershipCursor ? { skip: 1, cursor: { id: membershipCursor } } : {}),
+            orderBy: { id: 'asc' },
+            select: {
+                id: true,
+                schoolId: true,
+                employeeIdEncrypted: true,
+            },
+        });
+        if (rows.length === 0)
+            break;
+        membershipCursor = rows[rows.length - 1].id;
+        for (const row of rows) {
+            summary.schoolMemberships.scanned += 1;
+            if (row.employeeIdEncrypted === null ||
+                !encryption.needsReencryption(row.employeeIdEncrypted)) {
+                summary.schoolMemberships.skippedCurrentVersion += 1;
+                continue;
+            }
+            if (!dryRun) {
+                await prisma.schoolMembership.update({
+                    where: { id: row.id },
+                    data: {
+                        employeeIdEncrypted: encryption.rotateCiphertext(row.employeeIdEncrypted, {
+                            tenantId: row.schoolId,
+                            entity: 'school_membership',
+                            recordId: row.id,
+                            field: 'employeeId',
+                        }),
+                    },
+                });
+            }
+            summary.schoolMemberships.rotated += 1;
         }
     }
     return summary;

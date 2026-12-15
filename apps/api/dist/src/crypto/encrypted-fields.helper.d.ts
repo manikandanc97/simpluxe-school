@@ -46,3 +46,34 @@ export declare function buildUserEncryptionData(encryption: EncryptionService, u
     fullNameEncrypted: string;
     phoneEncrypted?: string | null;
 };
+export interface EncryptedStudentColumns {
+    id: string;
+    schoolId: string;
+    admissionNoEncrypted: string;
+    firstNameEncrypted: string;
+    lastNameEncrypted: string;
+    dateOfBirthEncrypted?: string | null;
+}
+export interface DecryptedStudentFields {
+    admissionNo: string;
+    firstName: string;
+    lastName: string;
+    fullName: string;
+    dateOfBirth: string | null;
+}
+export declare function decryptStudentFields(encryption: EncryptionService, row: EncryptedStudentColumns): DecryptedStudentFields;
+export declare function computeStudentAdmissionNoHash(encryption: EncryptionService, schoolId: string, admissionNo: string): string;
+export declare function buildStudentEncryptionData(encryption: EncryptionService, schoolId: string, studentId: string, fields: {
+    admissionNo?: string;
+    firstName?: string;
+    lastName?: string;
+    dateOfBirth?: string | null;
+}): Record<string, string | null>;
+export declare function decryptEnrollmentRollNumber(encryption: EncryptionService, schoolId: string, enrollmentId: string, rollNumberEncrypted: string | null | undefined): string | null;
+export declare function encryptEnrollmentRollNumber(encryption: EncryptionService, schoolId: string, enrollmentId: string, rollNumber: string | null | undefined): string | null;
+export declare function computeTeacherEmployeeIdHash(encryption: EncryptionService, schoolId: string, employeeId: string): string;
+export declare function encryptTeacherEmployeeId(encryption: EncryptionService, schoolId: string, membershipId: string, employeeId: string): {
+    employeeIdEncrypted: string;
+    employeeIdHash: string;
+};
+export declare function decryptTeacherEmployeeId(encryption: EncryptionService, schoolId: string, membershipId: string, employeeIdEncrypted: string | null | undefined): string | null;

@@ -76,6 +76,8 @@ export const SchoolMembershipScalarFieldEnum = {
     userId: 'userId',
     role: 'role',
     status: 'status',
+    employeeIdEncrypted: 'employeeIdEncrypted',
+    employeeIdHash: 'employeeIdHash',
     invitedBy: 'invitedBy',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'

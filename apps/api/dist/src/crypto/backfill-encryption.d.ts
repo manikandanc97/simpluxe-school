@@ -12,6 +12,7 @@ export interface KeyRotationTableStats {
 export interface KeyRotationSummary {
     schools: KeyRotationTableStats;
     users: KeyRotationTableStats;
+    schoolMemberships: KeyRotationTableStats;
     students: KeyRotationTableStats;
     studentEnrollments: KeyRotationTableStats;
 }

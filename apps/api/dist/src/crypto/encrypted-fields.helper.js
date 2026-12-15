@@ -128,4 +128,119 @@ export function buildUserEncryptionData(encryption, userId, fields) {
             : {}),
     };
 }
+export function decryptStudentFields(encryption, row) {
+    const baseAad = {
+        tenantId: row.schoolId,
+        entity: 'student',
+        recordId: row.id,
+    };
+    const firstName = encryption.decrypt(row.firstNameEncrypted, {
+        ...baseAad,
+        field: 'firstName',
+    });
+    const lastName = encryption.decrypt(row.lastNameEncrypted, {
+        ...baseAad,
+        field: 'lastName',
+    });
+    return {
+        admissionNo: encryption.decrypt(row.admissionNoEncrypted, {
+            ...baseAad,
+            field: 'admissionNo',
+        }),
+        firstName,
+        lastName,
+        fullName: `${firstName} ${lastName}`.trim(),
+        dateOfBirth: encryption.decryptNullable(row.dateOfBirthEncrypted, {
+            ...baseAad,
+            field: 'dateOfBirth',
+        }),
+    };
+}
+export function computeStudentAdmissionNoHash(encryption, schoolId, admissionNo) {
+    return encryption.computeBlindIndex(admissionNo, {
+        tenantId: schoolId,
+        entity: 'student',
+        field: 'admissionNo',
+        normalization: 'code',
+    });
+}
+export function buildStudentEncryptionData(encryption, schoolId, studentId, fields) {
+    const baseAad = {
+        tenantId: schoolId,
+        entity: 'student',
+        recordId: studentId,
+    };
+    const data = {};
+    if (fields.admissionNo !== undefined) {
+        const normalizedAdmissionNo = fields.admissionNo.trim();
+        data.admissionNoEncrypted = encryption.encrypt(normalizedAdmissionNo, {
+            ...baseAad,
+            field: 'admissionNo',
+        });
+        data.admissionNoHash = computeStudentAdmissionNoHash(encryption, schoolId, normalizedAdmissionNo);
+    }
+    if (fields.firstName !== undefined) {
+        data.firstNameEncrypted = encryption.encrypt(fields.firstName.trim(), {
+            ...baseAad,
+            field: 'firstName',
+        });
+    }
+    if (fields.lastName !== undefined) {
+        data.lastNameEncrypted = encryption.encrypt(fields.lastName.trim(), {
+            ...baseAad,
+            field: 'lastName',
+        });
+    }
+    if (fields.dateOfBirth !== undefined) {
+        data.dateOfBirthEncrypted = encryption.encryptNullable(fields.dateOfBirth, {
+            ...baseAad,
+            field: 'dateOfBirth',
+        });
+    }
+    return data;
+}
+export function decryptEnrollmentRollNumber(encryption, schoolId, enrollmentId, rollNumberEncrypted) {
+    return encryption.decryptNullable(rollNumberEncrypted, {
+        tenantId: schoolId,
+        entity: 'student_enrollment',
+        recordId: enrollmentId,
+        field: 'rollNumber',
+    });
+}
+export function encryptEnrollmentRollNumber(encryption, schoolId, enrollmentId, rollNumber) {
+    return encryption.encryptNullable(rollNumber, {
+        tenantId: schoolId,
+        entity: 'student_enrollment',
+        recordId: enrollmentId,
+        field: 'rollNumber',
+    });
+}
+export function computeTeacherEmployeeIdHash(encryption, schoolId, employeeId) {
+    return encryption.computeBlindIndex(employeeId, {
+        tenantId: schoolId,
+        entity: 'school_membership',
+        field: 'employeeId',
+        normalization: 'code',
+    });
+}
+export function encryptTeacherEmployeeId(encryption, schoolId, membershipId, employeeId) {
+    const normalized = employeeId.trim();
+    return {
+        employeeIdEncrypted: encryption.encrypt(normalized, {
+            tenantId: schoolId,
+            entity: 'school_membership',
+            recordId: membershipId,
+            field: 'employeeId',
+        }),
+        employeeIdHash: computeTeacherEmployeeIdHash(encryption, schoolId, normalized),
+    };
+}
+export function decryptTeacherEmployeeId(encryption, schoolId, membershipId, employeeIdEncrypted) {
+    return encryption.decryptNullable(employeeIdEncrypted, {
+        tenantId: schoolId,
+        entity: 'school_membership',
+        recordId: membershipId,
+        field: 'employeeId',
+    });
+}
 //# sourceMappingURL=encrypted-fields.helper.js.map

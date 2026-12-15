@@ -67,6 +67,12 @@ export class CreateTeacherDto {
   @MaxLength(120)
   fullName!: string;
 
+  @Transform(({ value }) => trimString(value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  employeeId!: string;
+
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
@@ -87,6 +93,13 @@ export class UpdateTeacherDto {
   @MinLength(2)
   @MaxLength(120)
   fullName!: string;
+
+  @IsOptional()
+  @Transform(({ value }) => trimString(value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  employeeId?: string;
 
   @IsOptional()
   @Transform(({ value }) => trimNullableString(value))

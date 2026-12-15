@@ -13,6 +13,8 @@ export type SchoolMembershipMinAggregateOutputType = {
     userId: string | null;
     role: $Enums.MembershipRole | null;
     status: $Enums.MembershipStatus | null;
+    employeeIdEncrypted: string | null;
+    employeeIdHash: string | null;
     invitedBy: string | null;
     createdAt: Date | null;
     updatedAt: Date | null;
@@ -23,6 +25,8 @@ export type SchoolMembershipMaxAggregateOutputType = {
     userId: string | null;
     role: $Enums.MembershipRole | null;
     status: $Enums.MembershipStatus | null;
+    employeeIdEncrypted: string | null;
+    employeeIdHash: string | null;
     invitedBy: string | null;
     createdAt: Date | null;
     updatedAt: Date | null;
@@ -33,6 +37,8 @@ export type SchoolMembershipCountAggregateOutputType = {
     userId: number;
     role: number;
     status: number;
+    employeeIdEncrypted: number;
+    employeeIdHash: number;
     invitedBy: number;
     createdAt: number;
     updatedAt: number;
@@ -44,6 +50,8 @@ export type SchoolMembershipMinAggregateInputType = {
     userId?: true;
     role?: true;
     status?: true;
+    employeeIdEncrypted?: true;
+    employeeIdHash?: true;
     invitedBy?: true;
     createdAt?: true;
     updatedAt?: true;
@@ -54,6 +62,8 @@ export type SchoolMembershipMaxAggregateInputType = {
     userId?: true;
     role?: true;
     status?: true;
+    employeeIdEncrypted?: true;
+    employeeIdHash?: true;
     invitedBy?: true;
     createdAt?: true;
     updatedAt?: true;
@@ -64,6 +74,8 @@ export type SchoolMembershipCountAggregateInputType = {
     userId?: true;
     role?: true;
     status?: true;
+    employeeIdEncrypted?: true;
+    employeeIdHash?: true;
     invitedBy?: true;
     createdAt?: true;
     updatedAt?: true;
@@ -99,6 +111,8 @@ export type SchoolMembershipGroupByOutputType = {
     userId: string;
     role: $Enums.MembershipRole;
     status: $Enums.MembershipStatus;
+    employeeIdEncrypted: string | null;
+    employeeIdHash: string | null;
     invitedBy: string | null;
     createdAt: Date;
     updatedAt: Date;
@@ -118,6 +132,8 @@ export type SchoolMembershipWhereInput = {
     userId?: Prisma.UuidFilter<"SchoolMembership"> | string;
     role?: Prisma.EnumMembershipRoleFilter<"SchoolMembership"> | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFilter<"SchoolMembership"> | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.StringNullableFilter<"SchoolMembership"> | string | null;
+    employeeIdHash?: Prisma.StringNullableFilter<"SchoolMembership"> | string | null;
     invitedBy?: Prisma.UuidNullableFilter<"SchoolMembership"> | string | null;
     createdAt?: Prisma.DateTimeFilter<"SchoolMembership"> | Date | string;
     updatedAt?: Prisma.DateTimeFilter<"SchoolMembership"> | Date | string;
@@ -133,6 +149,8 @@ export type SchoolMembershipOrderByWithRelationInput = {
     userId?: Prisma.SortOrder;
     role?: Prisma.SortOrder;
     status?: Prisma.SortOrder;
+    employeeIdEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder;
+    employeeIdHash?: Prisma.SortOrderInput | Prisma.SortOrder;
     invitedBy?: Prisma.SortOrderInput | Prisma.SortOrder;
     createdAt?: Prisma.SortOrder;
     updatedAt?: Prisma.SortOrder;
@@ -153,6 +171,8 @@ export type SchoolMembershipWhereUniqueInput = Prisma.AtLeast<{
     userId?: Prisma.UuidFilter<"SchoolMembership"> | string;
     role?: Prisma.EnumMembershipRoleFilter<"SchoolMembership"> | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFilter<"SchoolMembership"> | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.StringNullableFilter<"SchoolMembership"> | string | null;
+    employeeIdHash?: Prisma.StringNullableFilter<"SchoolMembership"> | string | null;
     invitedBy?: Prisma.UuidNullableFilter<"SchoolMembership"> | string | null;
     createdAt?: Prisma.DateTimeFilter<"SchoolMembership"> | Date | string;
     updatedAt?: Prisma.DateTimeFilter<"SchoolMembership"> | Date | string;
@@ -168,6 +188,8 @@ export type SchoolMembershipOrderByWithAggregationInput = {
     userId?: Prisma.SortOrder;
     role?: Prisma.SortOrder;
     status?: Prisma.SortOrder;
+    employeeIdEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder;
+    employeeIdHash?: Prisma.SortOrderInput | Prisma.SortOrder;
     invitedBy?: Prisma.SortOrderInput | Prisma.SortOrder;
     createdAt?: Prisma.SortOrder;
     updatedAt?: Prisma.SortOrder;
@@ -184,6 +206,8 @@ export type SchoolMembershipScalarWhereWithAggregatesInput = {
     userId?: Prisma.UuidWithAggregatesFilter<"SchoolMembership"> | string;
     role?: Prisma.EnumMembershipRoleWithAggregatesFilter<"SchoolMembership"> | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusWithAggregatesFilter<"SchoolMembership"> | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.StringNullableWithAggregatesFilter<"SchoolMembership"> | string | null;
+    employeeIdHash?: Prisma.StringNullableWithAggregatesFilter<"SchoolMembership"> | string | null;
     invitedBy?: Prisma.UuidNullableWithAggregatesFilter<"SchoolMembership"> | string | null;
     createdAt?: Prisma.DateTimeWithAggregatesFilter<"SchoolMembership"> | Date | string;
     updatedAt?: Prisma.DateTimeWithAggregatesFilter<"SchoolMembership"> | Date | string;
@@ -192,6 +216,8 @@ export type SchoolMembershipCreateInput = {
     id?: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
     school: Prisma.SchoolCreateNestedOneWithoutMembershipsInput;
@@ -206,6 +232,8 @@ export type SchoolMembershipUncheckedCreateInput = {
     userId: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     invitedBy?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
@@ -216,6 +244,8 @@ export type SchoolMembershipUpdateInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     school?: Prisma.SchoolUpdateOneRequiredWithoutMembershipsNestedInput;
@@ -230,6 +260,8 @@ export type SchoolMembershipUncheckedUpdateInput = {
     userId?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     invitedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
@@ -242,6 +274,8 @@ export type SchoolMembershipCreateManyInput = {
     userId: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     invitedBy?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
@@ -250,6 +284,8 @@ export type SchoolMembershipUpdateManyMutationInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
 };
@@ -259,6 +295,8 @@ export type SchoolMembershipUncheckedUpdateManyInput = {
     userId?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     invitedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
@@ -286,6 +324,8 @@ export type SchoolMembershipCountOrderByAggregateInput = {
     userId?: Prisma.SortOrder;
     role?: Prisma.SortOrder;
     status?: Prisma.SortOrder;
+    employeeIdEncrypted?: Prisma.SortOrder;
+    employeeIdHash?: Prisma.SortOrder;
     invitedBy?: Prisma.SortOrder;
     createdAt?: Prisma.SortOrder;
     updatedAt?: Prisma.SortOrder;
@@ -296,6 +336,8 @@ export type SchoolMembershipMaxOrderByAggregateInput = {
     userId?: Prisma.SortOrder;
     role?: Prisma.SortOrder;
     status?: Prisma.SortOrder;
+    employeeIdEncrypted?: Prisma.SortOrder;
+    employeeIdHash?: Prisma.SortOrder;
     invitedBy?: Prisma.SortOrder;
     createdAt?: Prisma.SortOrder;
     updatedAt?: Prisma.SortOrder;
@@ -306,6 +348,8 @@ export type SchoolMembershipMinOrderByAggregateInput = {
     userId?: Prisma.SortOrder;
     role?: Prisma.SortOrder;
     status?: Prisma.SortOrder;
+    employeeIdEncrypted?: Prisma.SortOrder;
+    employeeIdHash?: Prisma.SortOrder;
     invitedBy?: Prisma.SortOrder;
     createdAt?: Prisma.SortOrder;
     updatedAt?: Prisma.SortOrder;
@@ -462,6 +506,8 @@ export type SchoolMembershipCreateWithoutSchoolInput = {
     id?: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
     user: Prisma.UserCreateNestedOneWithoutMembershipsInput;
@@ -474,6 +520,8 @@ export type SchoolMembershipUncheckedCreateWithoutSchoolInput = {
     userId: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     invitedBy?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
@@ -510,6 +558,8 @@ export type SchoolMembershipScalarWhereInput = {
     userId?: Prisma.UuidFilter<"SchoolMembership"> | string;
     role?: Prisma.EnumMembershipRoleFilter<"SchoolMembership"> | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFilter<"SchoolMembership"> | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.StringNullableFilter<"SchoolMembership"> | string | null;
+    employeeIdHash?: Prisma.StringNullableFilter<"SchoolMembership"> | string | null;
     invitedBy?: Prisma.UuidNullableFilter<"SchoolMembership"> | string | null;
     createdAt?: Prisma.DateTimeFilter<"SchoolMembership"> | Date | string;
     updatedAt?: Prisma.DateTimeFilter<"SchoolMembership"> | Date | string;
@@ -518,6 +568,8 @@ export type SchoolMembershipCreateWithoutUserInput = {
     id?: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
     school: Prisma.SchoolCreateNestedOneWithoutMembershipsInput;
@@ -530,6 +582,8 @@ export type SchoolMembershipUncheckedCreateWithoutUserInput = {
     schoolId: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     invitedBy?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
@@ -548,6 +602,8 @@ export type SchoolMembershipCreateWithoutInvitedByUserInput = {
     id?: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
     school: Prisma.SchoolCreateNestedOneWithoutMembershipsInput;
@@ -561,6 +617,8 @@ export type SchoolMembershipUncheckedCreateWithoutInvitedByUserInput = {
     userId: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
     parentLinks?: Prisma.ParentStudentUncheckedCreateNestedManyWithoutParentMembershipInput;
@@ -604,6 +662,8 @@ export type SchoolMembershipCreateWithoutParentLinksInput = {
     id?: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
     school: Prisma.SchoolCreateNestedOneWithoutMembershipsInput;
@@ -617,6 +677,8 @@ export type SchoolMembershipUncheckedCreateWithoutParentLinksInput = {
     userId: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     invitedBy?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
@@ -639,6 +701,8 @@ export type SchoolMembershipUpdateWithoutParentLinksInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     school?: Prisma.SchoolUpdateOneRequiredWithoutMembershipsNestedInput;
@@ -652,6 +716,8 @@ export type SchoolMembershipUncheckedUpdateWithoutParentLinksInput = {
     userId?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     invitedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
@@ -661,6 +727,8 @@ export type SchoolMembershipCreateWithoutTeacherAssignmentsInput = {
     id?: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
     school: Prisma.SchoolCreateNestedOneWithoutMembershipsInput;
@@ -674,6 +742,8 @@ export type SchoolMembershipUncheckedCreateWithoutTeacherAssignmentsInput = {
     userId: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     invitedBy?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
@@ -696,6 +766,8 @@ export type SchoolMembershipUpdateWithoutTeacherAssignmentsInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     school?: Prisma.SchoolUpdateOneRequiredWithoutMembershipsNestedInput;
@@ -709,6 +781,8 @@ export type SchoolMembershipUncheckedUpdateWithoutTeacherAssignmentsInput = {
     userId?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     invitedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
@@ -719,6 +793,8 @@ export type SchoolMembershipCreateManySchoolInput = {
     userId: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     invitedBy?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
@@ -727,6 +803,8 @@ export type SchoolMembershipUpdateWithoutSchoolInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     user?: Prisma.UserUpdateOneRequiredWithoutMembershipsNestedInput;
@@ -739,6 +817,8 @@ export type SchoolMembershipUncheckedUpdateWithoutSchoolInput = {
     userId?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     invitedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
@@ -750,6 +830,8 @@ export type SchoolMembershipUncheckedUpdateManyWithoutSchoolInput = {
     userId?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     invitedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
@@ -759,6 +841,8 @@ export type SchoolMembershipCreateManyUserInput = {
     schoolId: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     invitedBy?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
@@ -769,6 +853,8 @@ export type SchoolMembershipCreateManyInvitedByUserInput = {
     userId: string;
     role: $Enums.MembershipRole;
     status?: $Enums.MembershipStatus;
+    employeeIdEncrypted?: string | null;
+    employeeIdHash?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
 };
@@ -776,6 +862,8 @@ export type SchoolMembershipUpdateWithoutUserInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     school?: Prisma.SchoolUpdateOneRequiredWithoutMembershipsNestedInput;
@@ -788,6 +876,8 @@ export type SchoolMembershipUncheckedUpdateWithoutUserInput = {
     schoolId?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     invitedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
@@ -799,6 +889,8 @@ export type SchoolMembershipUncheckedUpdateManyWithoutUserInput = {
     schoolId?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     invitedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
@@ -807,6 +899,8 @@ export type SchoolMembershipUpdateWithoutInvitedByUserInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     school?: Prisma.SchoolUpdateOneRequiredWithoutMembershipsNestedInput;
@@ -820,6 +914,8 @@ export type SchoolMembershipUncheckedUpdateWithoutInvitedByUserInput = {
     userId?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     parentLinks?: Prisma.ParentStudentUncheckedUpdateManyWithoutParentMembershipNestedInput;
@@ -831,6 +927,8 @@ export type SchoolMembershipUncheckedUpdateManyWithoutInvitedByUserInput = {
     userId?: Prisma.StringFieldUpdateOperationsInput | string;
     role?: Prisma.EnumMembershipRoleFieldUpdateOperationsInput | $Enums.MembershipRole;
     status?: Prisma.EnumMembershipStatusFieldUpdateOperationsInput | $Enums.MembershipStatus;
+    employeeIdEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
+    employeeIdHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null;
     createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
     updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
 };
@@ -857,6 +955,8 @@ export type SchoolMembershipSelect<ExtArgs extends runtime.Types.Extensions.Inte
     userId?: boolean;
     role?: boolean;
     status?: boolean;
+    employeeIdEncrypted?: boolean;
+    employeeIdHash?: boolean;
     invitedBy?: boolean;
     createdAt?: boolean;
     updatedAt?: boolean;
@@ -873,6 +973,8 @@ export type SchoolMembershipSelectCreateManyAndReturn<ExtArgs extends runtime.Ty
     userId?: boolean;
     role?: boolean;
     status?: boolean;
+    employeeIdEncrypted?: boolean;
+    employeeIdHash?: boolean;
     invitedBy?: boolean;
     createdAt?: boolean;
     updatedAt?: boolean;
@@ -886,6 +988,8 @@ export type SchoolMembershipSelectUpdateManyAndReturn<ExtArgs extends runtime.Ty
     userId?: boolean;
     role?: boolean;
     status?: boolean;
+    employeeIdEncrypted?: boolean;
+    employeeIdHash?: boolean;
     invitedBy?: boolean;
     createdAt?: boolean;
     updatedAt?: boolean;
@@ -899,11 +1003,13 @@ export type SchoolMembershipSelectScalar = {
     userId?: boolean;
     role?: boolean;
     status?: boolean;
+    employeeIdEncrypted?: boolean;
+    employeeIdHash?: boolean;
     invitedBy?: boolean;
     createdAt?: boolean;
     updatedAt?: boolean;
 };
-export type SchoolMembershipOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "schoolId" | "userId" | "role" | "status" | "invitedBy" | "createdAt" | "updatedAt", ExtArgs["result"]["schoolMembership"]>;
+export type SchoolMembershipOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "schoolId" | "userId" | "role" | "status" | "employeeIdEncrypted" | "employeeIdHash" | "invitedBy" | "createdAt" | "updatedAt", ExtArgs["result"]["schoolMembership"]>;
 export type SchoolMembershipInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
     school?: boolean | Prisma.SchoolDefaultArgs<ExtArgs>;
     user?: boolean | Prisma.UserDefaultArgs<ExtArgs>;
@@ -937,6 +1043,8 @@ export type $SchoolMembershipPayload<ExtArgs extends runtime.Types.Extensions.In
         userId: string;
         role: $Enums.MembershipRole;
         status: $Enums.MembershipStatus;
+        employeeIdEncrypted: string | null;
+        employeeIdHash: string | null;
         invitedBy: string | null;
         createdAt: Date;
         updatedAt: Date;
@@ -1007,6 +1115,8 @@ export interface SchoolMembershipFieldRefs {
     readonly userId: Prisma.FieldRef<"SchoolMembership", 'String'>;
     readonly role: Prisma.FieldRef<"SchoolMembership", 'MembershipRole'>;
     readonly status: Prisma.FieldRef<"SchoolMembership", 'MembershipStatus'>;
+    readonly employeeIdEncrypted: Prisma.FieldRef<"SchoolMembership", 'String'>;
+    readonly employeeIdHash: Prisma.FieldRef<"SchoolMembership", 'String'>;
     readonly invitedBy: Prisma.FieldRef<"SchoolMembership", 'String'>;
     readonly createdAt: Prisma.FieldRef<"SchoolMembership", 'DateTime'>;
     readonly updatedAt: Prisma.FieldRef<"SchoolMembership", 'DateTime'>;

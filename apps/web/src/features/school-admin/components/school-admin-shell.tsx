@@ -88,7 +88,7 @@ const SCHOOL_ADMIN_NAV_GROUPS: SchoolAdminNavGroup[] = [
     items: [
       {
         title: "Students",
-        href: "/school-admin#students",
+        href: "/school-admin/students",
         icon: GraduationCap,
       },
     ],
@@ -96,7 +96,7 @@ const SCHOOL_ADMIN_NAV_GROUPS: SchoolAdminNavGroup[] = [
   {
     label: "MANAGEMENT",
     items: [
-      { title: "Staff & Teachers", href: "/school-admin#staff", icon: Users },
+      { title: "Teachers", href: "/school-admin/teachers", icon: Users },
       { title: "Reports", href: "/school-admin#reports", icon: FileText },
       {
         title: "School Settings",
@@ -112,6 +112,9 @@ const SIDEBAR_STYLE = { "--sidebar-width": "248px" } as React.CSSProperties;
 function isNavItemActive(pathname: string, href: string): boolean {
   if (href.includes("#")) {
     return false;
+  }
+  if (href === "/school-admin") {
+    return pathname === "/school-admin";
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }

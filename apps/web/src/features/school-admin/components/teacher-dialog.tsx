@@ -26,7 +26,9 @@ interface TeacherDialogProps {
   onUpdate: (membershipId: string, values: UpdateTeacherInput) => Promise<void>;
 }
 
-type Errors = Partial<Record<"fullName" | "email" | "phone" | "form", string>>;
+type Errors = Partial<
+  Record<"fullName" | "employeeId" | "email" | "phone" | "form", string>
+>;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -39,6 +41,9 @@ export function TeacherDialog({
 }: TeacherDialogProps) {
   const isEdit = teacher !== null;
   const [fullName, setFullName] = React.useState(() => teacher?.fullName ?? "");
+  const [employeeId, setEmployeeId] = React.useState(
+    () => teacher?.employeeId ?? "",
+  );
   const [email, setEmail] = React.useState(() => teacher?.email ?? "");
   const [phone, setPhone] = React.useState(() => teacher?.phone ?? "");
   const [errors, setErrors] = React.useState<Errors>({});
@@ -51,6 +56,13 @@ export function TeacherDialog({
       next.fullName = "Full name must be at least 2 characters.";
     } else if (trimmedName.length > 120) {
       next.fullName = "Full name must be 120 characters or fewer.";
+    }
+
+    const trimmedEmployeeId = employeeId.trim();
+    if (!isEdit && trimmedEmployeeId.length === 0) {
+      next.employeeId = "Employee ID is required.";
+    } else if (trimmedEmployeeId.length > 64) {
+      next.employeeId = "Employee ID must be 64 characters or fewer.";
     }
 
     if (!isEdit) {
@@ -79,14 +91,17 @@ export function TeacherDialog({
     setErrors({});
     try {
       const normalizedPhone = phone.trim() ? phone.trim() : null;
+      const trimmedEmployeeId = employeeId.trim();
       if (isEdit && teacher) {
         await onUpdate(teacher.membershipId, {
           fullName: fullName.trim(),
+          ...(trimmedEmployeeId ? { employeeId: trimmedEmployeeId } : {}),
           phone: normalizedPhone,
         });
       } else {
         await onCreate({
           fullName: fullName.trim(),
+          employeeId: trimmedEmployeeId,
           email: email.trim().toLowerCase(),
           phone: normalizedPhone,
         });
@@ -133,6 +148,22 @@ export function TeacherDialog({
               maxLength={120}
               required
               autoFocus
+            />
+
+            <FormField
+              id="teacher-employee-id"
+              label="Employee ID"
+              placeholder="e.g. TCH-2026-001"
+              value={employeeId}
+              onChange={(event) => setEmployeeId(event.target.value)}
+              error={errors.employeeId}
+              hint={
+                isEdit && !teacher?.employeeId
+                  ? "Optional for existing teachers without an assigned Employee ID."
+                  : "Unique within this school."
+              }
+              maxLength={64}
+              required={!isEdit}
             />
 
             <FormField

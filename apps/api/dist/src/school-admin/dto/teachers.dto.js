@@ -67,6 +67,7 @@ __decorate([
 ], ListTeachersQueryDto.prototype, "pageSize", void 0);
 export class CreateTeacherDto {
     fullName;
+    employeeId;
     email;
     phone;
 }
@@ -77,6 +78,13 @@ __decorate([
     MaxLength(120),
     __metadata("design:type", String)
 ], CreateTeacherDto.prototype, "fullName", void 0);
+__decorate([
+    Transform(({ value }) => trimString(value)),
+    IsString(),
+    MinLength(1),
+    MaxLength(64),
+    __metadata("design:type", String)
+], CreateTeacherDto.prototype, "employeeId", void 0);
 __decorate([
     Transform(({ value }) => typeof value === 'string' ? value.trim().toLowerCase() : value),
     IsEmail(),
@@ -92,6 +100,7 @@ __decorate([
 ], CreateTeacherDto.prototype, "phone", void 0);
 export class UpdateTeacherDto {
     fullName;
+    employeeId;
     phone;
 }
 __decorate([
@@ -101,6 +110,14 @@ __decorate([
     MaxLength(120),
     __metadata("design:type", String)
 ], UpdateTeacherDto.prototype, "fullName", void 0);
+__decorate([
+    IsOptional(),
+    Transform(({ value }) => trimString(value)),
+    IsString(),
+    MinLength(1),
+    MaxLength(64),
+    __metadata("design:type", String)
+], UpdateTeacherDto.prototype, "employeeId", void 0);
 __decorate([
     IsOptional(),
     Transform(({ value }) => trimNullableString(value)),

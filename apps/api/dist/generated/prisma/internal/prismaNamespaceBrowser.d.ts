@@ -67,6 +67,8 @@ export declare const SchoolMembershipScalarFieldEnum: {
     readonly userId: "userId";
     readonly role: "role";
     readonly status: "status";
+    readonly employeeIdEncrypted: "employeeIdEncrypted";
+    readonly employeeIdHash: "employeeIdHash";
     readonly invitedBy: "invitedBy";
     readonly createdAt: "createdAt";
     readonly updatedAt: "updatedAt";

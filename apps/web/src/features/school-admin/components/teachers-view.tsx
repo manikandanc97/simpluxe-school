@@ -2,9 +2,6 @@
 
 import * as React from "react";
 import {
-  Award,
-  BookOpen,
-  CalendarRange,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -50,7 +47,6 @@ import {
 } from "@/components/ui/table";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
-import { fetchClasses, type ClassItem } from "../lib/classes-api";
 import {
   createTeacher,
   fetchTeachers,
@@ -76,16 +72,12 @@ function statusBadgeVariant(status: TeacherMembershipStatus) {
 
 function statusLabel(status: TeacherMembershipStatus) {
   if (status === "ACTIVE") return "Active";
-  if (status === "SUSPENDED") return "Suspended";
+  if (status === "SUSPENDED") return "Inactive";
   return "Invited";
 }
 
 export function TeachersView() {
   const [data, setData] = React.useState<TeachersResponse | null>(null);
-  const [classes, setClasses] = React.useState<ClassItem[]>([]);
-  const [selectedAcademicYearId, setSelectedAcademicYearId] = React.useState<
-    string | undefined
-  >(undefined);
   const [searchInput, setSearchInput] = React.useState("");
   const [debouncedSearch, setDebouncedSearch] = React.useState("");
   const [statusFilter, setStatusFilter] =
@@ -120,27 +112,16 @@ export function TeachersView() {
       setIsLoading(true);
       setError(null);
       try {
-        const [teachersRes, classesRes] = await Promise.all([
-          fetchTeachers(
-            {
-              academicYearId: selectedAcademicYearId,
-              search: debouncedSearch || undefined,
-              status: statusFilter,
-              page,
-              pageSize: PAGE_SIZE,
-            },
-            signal,
-          ),
-          fetchClasses(selectedAcademicYearId, signal),
-        ]);
+        const teachersRes = await fetchTeachers(
+          {
+            search: debouncedSearch || undefined,
+            status: statusFilter,
+            page,
+            pageSize: PAGE_SIZE,
+          },
+          signal,
+        );
         setData(teachersRes);
-        setClasses(classesRes.items);
-        if (
-          !selectedAcademicYearId &&
-          teachersRes.selectedAcademicYearId
-        ) {
-          setSelectedAcademicYearId(teachersRes.selectedAcademicYearId);
-        }
       } catch (loadError) {
         if (
           loadError instanceof DOMException &&
@@ -157,30 +138,22 @@ export function TeachersView() {
         if (!signal?.aborted) setIsLoading(false);
       }
     },
-    [selectedAcademicYearId, debouncedSearch, statusFilter, page],
+    [debouncedSearch, statusFilter, page],
   );
 
   React.useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      fetchTeachers(
-        {
-          academicYearId: selectedAcademicYearId,
-          search: debouncedSearch || undefined,
-          status: statusFilter,
-          page,
-          pageSize: PAGE_SIZE,
-        },
-        controller.signal,
-      ),
-      fetchClasses(selectedAcademicYearId, controller.signal),
-    ])
-      .then(([teachersRes, classesRes]) => {
+    fetchTeachers(
+      {
+        search: debouncedSearch || undefined,
+        status: statusFilter,
+        page,
+        pageSize: PAGE_SIZE,
+      },
+      controller.signal,
+    )
+      .then((teachersRes) => {
         setData(teachersRes);
-        setClasses(classesRes.items);
-        if (!selectedAcademicYearId && teachersRes.selectedAcademicYearId) {
-          setSelectedAcademicYearId(teachersRes.selectedAcademicYearId);
-        }
         setError(null);
       })
       .catch((loadError: unknown) => {
@@ -200,16 +173,13 @@ export function TeachersView() {
         if (!controller.signal.aborted) setIsLoading(false);
       });
     return () => controller.abort();
-  }, [selectedAcademicYearId, debouncedSearch, statusFilter, page]);
+  }, [debouncedSearch, statusFilter, page]);
 
-  const academicYears = data?.academicYears ?? [];
-  const selectedYear =
-    academicYears.find((year) => year.id === data?.selectedAcademicYearId) ??
-    null;
   const teachers = React.useMemo(() => data?.items ?? [], [data]);
   const summary = data?.summary ?? {
     totalTeachers: 0,
     activeTeachers: 0,
+    inactiveTeachers: 0,
     suspendedTeachers: 0,
     invitedTeachers: 0,
     assignedTeachersInYear: 0,
@@ -263,37 +233,12 @@ export function TeachersView() {
             Teachers
           </h1>
           <p className="text-sm text-muted-foreground">
-            Manage faculty accounts, free Google sign-in access, and section
-            assignments by academic year.
+            Manage faculty accounts, employee IDs, and free Google sign-in
+            access.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {academicYears.length > 0 ? (
-            <Select
-              value={data?.selectedAcademicYearId ?? ""}
-              onValueChange={(value) => {
-                setSelectedAcademicYearId(value || undefined);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger
-                className="w-[190px] bg-background"
-                aria-label="Select academic year"
-              >
-                <CalendarRange className="mr-1.5 size-4 text-muted-foreground" />
-                <SelectValue placeholder="Academic year" />
-              </SelectTrigger>
-              <SelectContent>
-                {academicYears.map((year) => (
-                  <SelectItem key={year.id} value={year.id}>
-                    {year.name}
-                    {year.isCurrent ? " (Current)" : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
 
           <Button
             variant="outline"
@@ -321,71 +266,70 @@ export function TeachersView() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="flex items-center justify-between p-4">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-muted-foreground">
-                Total teachers
+      <section
+        aria-label="Teachers summary"
+        className="grid gap-4 sm:grid-cols-3"
+      >
+        <Card className="border-[#dce9f1] bg-[#f2f8fc] shadow-sm">
+          <CardContent className="flex items-center justify-between p-5">
+            <div>
+              <p className="text-sm font-semibold text-[#526a7a]">
+                Total Teachers
               </p>
-              <p className="text-2xl font-bold text-foreground">
-                {isLoading && !data ? "—" : summary.totalTeachers}
-              </p>
+              {isLoading && !data ? (
+                <Skeleton className="mt-2 h-9 w-14" />
+              ) : (
+                <p className="mt-1 text-3xl font-bold text-[#102c40]">
+                  {error || !data ? "—" : summary.totalTeachers}
+                </p>
+              )}
             </div>
-            <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Users className="size-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="flex items-center justify-between p-4">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-muted-foreground">
-                Active
-              </p>
-              <p className="text-2xl font-bold text-foreground">
-                {isLoading && !data ? "—" : summary.activeTeachers}
-              </p>
-            </div>
-            <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600">
-              <UserCheck className="size-5" />
+            <div className="flex size-11 items-center justify-center rounded-xl bg-[#dceef7] text-[#086b98]">
+              <Users className="size-5" aria-hidden="true" />
             </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="flex items-center justify-between p-4">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-muted-foreground">
-                Suspended
+        <Card className="border-[#d5e9de] bg-[#f2faf6] shadow-sm">
+          <CardContent className="flex items-center justify-between p-5">
+            <div>
+              <p className="text-sm font-semibold text-[#526a7a]">
+                Active Teachers
               </p>
-              <p className="text-2xl font-bold text-foreground">
-                {isLoading && !data ? "—" : summary.suspendedTeachers}
-              </p>
+              {isLoading && !data ? (
+                <Skeleton className="mt-2 h-9 w-14" />
+              ) : (
+                <p className="mt-1 text-3xl font-bold text-success">
+                  {error || !data ? "—" : summary.activeTeachers}
+                </p>
+              )}
             </div>
-            <div className="flex size-10 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
-              <UserX className="size-5" />
+            <div className="flex size-11 items-center justify-center rounded-xl bg-success/10 text-success">
+              <UserCheck className="size-5" aria-hidden="true" />
             </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="flex items-center justify-between p-4">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-muted-foreground">
-                Assigned{selectedYear ? ` (${selectedYear.name})` : ""}
+        <Card className="border-[#dce9f1] bg-[#f2f8fc] shadow-sm">
+          <CardContent className="flex items-center justify-between p-5">
+            <div>
+              <p className="text-sm font-semibold text-[#526a7a]">
+                Inactive Teachers
               </p>
-              <p className="text-2xl font-bold text-foreground">
-                {isLoading && !data ? "—" : summary.assignedTeachersInYear}
-              </p>
+              {isLoading && !data ? (
+                <Skeleton className="mt-2 h-9 w-14" />
+              ) : (
+                <p className="mt-1 text-3xl font-bold text-[#102c40]">
+                  {error || !data ? "—" : summary.inactiveTeachers}
+                </p>
+              )}
             </div>
-            <div className="flex size-10 items-center justify-center rounded-lg bg-secondary text-primary">
-              <BookOpen className="size-5" />
+            <div className="flex size-11 items-center justify-center rounded-xl bg-[#dceef7] text-[#086b98]">
+              <UserX className="size-5" aria-hidden="true" />
             </div>
           </CardContent>
         </Card>
-      </div>
+      </section>
 
       {/* Filters */}
       <Card>
@@ -514,20 +458,31 @@ export function TeachersView() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>Teacher</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>
-                    Assignments{selectedYear ? ` (${selectedYear.name})` : ""}
+                <TableRow className="bg-muted/40 hover:bg-muted/40">
+                  <TableHead className="h-9 text-xs font-medium">
+                    Employee ID
                   </TableHead>
-                  <TableHead className="w-[70px] text-right">Actions</TableHead>
+                  <TableHead className="h-9 text-xs font-medium">
+                    Teacher
+                  </TableHead>
+                  <TableHead className="h-9 text-xs font-medium">
+                    Phone
+                  </TableHead>
+                  <TableHead className="h-9 text-xs font-medium">
+                    Status
+                  </TableHead>
+                  <TableHead className="h-9 w-[70px] text-right text-xs font-medium">
+                    Actions
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {teachers.map((teacher) => (
-                  <TableRow key={teacher.membershipId}>
-                    <TableCell>
+                  <TableRow key={teacher.membershipId} className="h-11">
+                    <TableCell className="py-2 font-mono text-xs font-medium text-foreground">
+                      {teacher.employeeId ?? "—"}
+                    </TableCell>
+                    <TableCell className="py-2">
                       <div className="min-w-0">
                         <Button
                           type="button"
@@ -544,52 +499,17 @@ export function TeachersView() {
                         </p>
                       </div>
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
+                    <TableCell className="py-2 text-sm text-muted-foreground">
                       {teacher.phone ?? "—"}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="py-2">
                       <Badge
                         variant={statusBadgeVariant(teacher.membershipStatus)}
                       >
                         {statusLabel(teacher.membershipStatus)}
                       </Badge>
                     </TableCell>
-                    <TableCell>
-                      {teacher.assignments.length === 0 ? (
-                        <span className="text-xs text-muted-foreground">
-                          Unassigned
-                        </span>
-                      ) : (
-                        <div className="flex flex-wrap gap-1.5">
-                          {teacher.assignments.slice(0, 3).map((assignment) => (
-                            <Badge
-                              key={assignment.id}
-                              variant="outline"
-                              className="gap-1 font-normal"
-                            >
-                              {assignment.isClassTeacher ? (
-                                <Award
-                                  className="size-3 text-primary"
-                                  aria-label="Class Teacher"
-                                />
-                              ) : null}
-                              <span>
-                                {assignment.className} {assignment.sectionName}
-                                {assignment.subjectName
-                                  ? ` · ${assignment.subjectName}`
-                                  : ""}
-                              </span>
-                            </Badge>
-                          ))}
-                          {teacher.assignments.length > 3 ? (
-                            <Badge variant="secondary" className="font-normal">
-                              +{teacher.assignments.length - 3} more
-                            </Badge>
-                          ) : null}
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="py-2 text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger
                           render={
@@ -609,7 +529,7 @@ export function TeachersView() {
                             }
                           >
                             <Eye className="size-4" />
-                            View & assign sections
+                            View details
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => {
@@ -644,7 +564,7 @@ export function TeachersView() {
                               }
                             >
                               <ShieldOff className="size-4" />
-                              Suspend teacher
+                              Deactivate teacher
                             </DropdownMenuItem>
                           )}
                         </DropdownMenuContent>
@@ -715,18 +635,15 @@ export function TeachersView() {
         onUpdate={handleUpdateTeacher}
       />
 
-      {/* View & Assign Sections Dialog */}
+      {/* View Teacher Dialog */}
       <TeacherDetailDialog
         key={viewingTeacher?.membershipId ?? "none"}
         open={viewingTeacher !== null}
         onOpenChange={(next) => !next && setViewingTeacherId(null)}
         teacher={viewingTeacher}
-        academicYearName={selectedYear?.name ?? null}
-        classes={classes}
-        onChanged={load}
       />
 
-      {/* Suspend / Reactivate Confirmation Dialog */}
+      {/* Deactivate / Reactivate Confirmation Dialog */}
       <ConfirmationDialog
         open={statusConfirmTarget !== null}
         onOpenChange={(next) => !next && setStatusConfirmTarget(null)}
@@ -737,30 +654,30 @@ export function TeachersView() {
         }
         title={
           statusConfirmTarget?.nextStatus === "SUSPENDED"
-            ? "Suspend teacher"
+            ? "Deactivate teacher"
             : "Reactivate teacher"
         }
         description={
           statusConfirmTarget
             ? statusConfirmTarget.nextStatus === "SUSPENDED"
-              ? `Suspend ${statusConfirmTarget.teacher.fullName}? They will immediately lose access to this school's Teacher workspace until reactivated.`
+              ? `Deactivate ${statusConfirmTarget.teacher.fullName}? They will immediately lose access to this school without affecting any other authorized school memberships.`
               : `Reactivate ${statusConfirmTarget.teacher.fullName}? They will regain access to this school's Teacher workspace.`
             : ""
         }
         confirmLabel={
           statusConfirmTarget?.nextStatus === "SUSPENDED"
-            ? "Suspend teacher"
+            ? "Deactivate teacher"
             : "Reactivate teacher"
         }
         loadingLabel={
           statusConfirmTarget?.nextStatus === "SUSPENDED"
-            ? "Suspending..."
+            ? "Deactivating..."
             : "Reactivating..."
         }
         successToast={
           statusConfirmTarget?.nextStatus === "SUSPENDED"
             ? {
-                title: "Teacher suspended",
+                title: "Teacher deactivated",
                 description: `${statusConfirmTarget.teacher.fullName} can no longer access this school.`,
               }
             : {

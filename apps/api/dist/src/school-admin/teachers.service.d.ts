@@ -19,6 +19,7 @@ export interface TeacherItem {
     id: string;
     membershipId: string;
     fullName: string;
+    employeeId: string | null;
     email: string;
     phone: string | null;
     membershipStatus: MembershipStatus;
@@ -34,6 +35,7 @@ export declare class TeachersService {
     constructor(tenantContextService: TenantContextService, encryptionService: EncryptionService, supabaseClients: SupabaseClientsService);
     private assertSchoolAdmin;
     private emailHash;
+    private assertUniqueEmployeeId;
     private resolveAcademicYears;
     private mapAssignment;
     list(tenant: TenantContext, query: ListTeachersQueryDto): Promise<{
@@ -46,6 +48,7 @@ export declare class TeachersService {
         summary: {
             totalTeachers: number;
             activeTeachers: number;
+            inactiveTeachers: number;
             suspendedTeachers: number;
             invitedTeachers: number;
             assignedTeachersInYear: number;

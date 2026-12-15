@@ -14,6 +14,7 @@ import {
   createTestEncryptionService,
   mockEncryptedUserFields,
 } from '../crypto/crypto-test.helpers.js';
+import { encryptTeacherEmployeeId } from '../crypto/encrypted-fields.helper.js';
 import { TenantContextService } from '../tenant/tenant-context.service.js';
 import type { TenantContext } from '../tenant/tenant.types.js';
 import { TeacherStatusFilter } from './dto/teachers.dto.js';
@@ -80,6 +81,7 @@ describe('TeachersService', () => {
           .mockImplementation(({ data }) => Promise.resolve({ id: data.id })),
       },
       schoolMembership: {
+        findFirst: vi.fn().mockResolvedValue(null),
         create: vi.fn().mockResolvedValue({
           id: membershipId,
           status: MembershipStatus.ACTIVE,
@@ -103,6 +105,7 @@ describe('TeachersService', () => {
 
     const result = await h.service.create(schoolAdminTenant, {
       fullName: 'Anita Sharma',
+      employeeId: 'TCH-001',
       email: 'Anita.Sharma@Gmail.com',
       phone: '+91 98765 43210',
     });
@@ -126,13 +129,17 @@ describe('TeachersService', () => {
         userId,
         role: MembershipRole.TEACHER,
         status: MembershipStatus.ACTIVE,
+        employeeIdEncrypted: expect.stringMatching(/^enc:v1:/),
+        employeeIdHash: expect.stringMatching(/^v1:[0-9a-f]{64}$/),
         invitedBy: actorId,
       }),
     });
 
     const auditMeta = tx.auditLog.create.mock.calls[0][0].data.metadata;
     expect(JSON.stringify(auditMeta)).not.toContain('anita.sharma@gmail.com');
+    expect(JSON.stringify(auditMeta)).not.toContain('TCH-001');
     expect(result.provisioning).toBe('PROVISIONED');
+    expect(result.employeeId).toBe('TCH-001');
     expect(result.email).toBe('anita.sharma@gmail.com');
   });
 
@@ -155,6 +162,7 @@ describe('TeachersService', () => {
         }),
       },
       schoolMembership: {
+        findFirst: vi.fn().mockResolvedValue(null),
         create: vi.fn().mockResolvedValue({
           id: membershipId,
           status: MembershipStatus.ACTIVE,
@@ -168,12 +176,14 @@ describe('TeachersService', () => {
 
     const result = await h.service.create(schoolAdminTenant, {
       fullName: 'Ignored Name',
+      employeeId: 'TCH-002',
       email: 'existing.teacher@gmail.com',
       phone: null,
     });
 
     expect(h.createUser).not.toHaveBeenCalled();
     expect(result.provisioning).toBe('EXISTING_USER');
+    expect(result.employeeId).toBe('TCH-002');
     expect(result.fullName).toBe('Existing Teacher');
   });
 
@@ -203,12 +213,16 @@ describe('TeachersService', () => {
             memberships: [],
           }),
       },
+      schoolMembership: {
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
     };
     const h = harness(tx, encryption);
 
     await expect(
       h.service.create(schoolAdminTenant, {
         fullName: 'Dup Teacher',
+        employeeId: 'TCH-003',
         email: 'dup@gmail.com',
       }),
     ).rejects.toThrow(ConflictException);
@@ -216,6 +230,7 @@ describe('TeachersService', () => {
     await expect(
       h.service.create(schoolAdminTenant, {
         fullName: 'Super Admin',
+        employeeId: 'TCH-004',
         email: 'super@gmail.com',
       }),
     ).rejects.toThrow(ForbiddenException);
@@ -242,6 +257,12 @@ describe('TeachersService', () => {
       fullName: 'Bhavna Rao',
       phone: null,
     });
+    const emp1 = encryptTeacherEmployeeId(
+      encryption,
+      schoolId,
+      membershipId,
+      'TCH-101',
+    );
     const tx = {
       academicYear: {
         findMany: vi
@@ -255,6 +276,8 @@ describe('TeachersService', () => {
           {
             id: membershipId,
             status: MembershipStatus.ACTIVE,
+            employeeIdEncrypted: emp1.employeeIdEncrypted,
+            employeeIdHash: emp1.employeeIdHash,
             createdAt: now,
             updatedAt: now,
             user: { id: userId, ...u1 },
@@ -277,6 +300,8 @@ describe('TeachersService', () => {
           {
             id: '44444444-4444-4444-8444-444444444445',
             status: MembershipStatus.SUSPENDED,
+            employeeIdEncrypted: null,
+            employeeIdHash: null,
             createdAt: now,
             updatedAt: now,
             user: { id: u2Id, ...u2 },
@@ -294,7 +319,7 @@ describe('TeachersService', () => {
     );
 
     const res = await service.list(schoolAdminTenant, {
-      search: 'aarav',
+      search: 'tch-101',
       status: TeacherStatusFilter.ACTIVE,
       page: 1,
       pageSize: 10,
@@ -303,13 +328,68 @@ describe('TeachersService', () => {
     expect(res.summary).toEqual({
       totalTeachers: 2,
       activeTeachers: 1,
+      inactiveTeachers: 1,
       suspendedTeachers: 1,
       invitedTeachers: 0,
       assignedTeachersInYear: 1,
     });
     expect(res.pagination.totalItems).toBe(1);
     expect(res.items[0].fullName).toBe('Aarav Patel');
+    expect(res.items[0].employeeId).toBe('TCH-101');
     expect(res.items[0].assignments[0].subjectName).toBe('Mathematics');
+  });
+
+  it('rejects duplicate Employee IDs in the same school and allows legacy teachers without Employee ID to update profile', async () => {
+    const encryption = createTestEncryptionService();
+    const u1 = mockEncryptedUserFields(encryption, userId, {
+      email: 'legacy@gmail.com',
+      fullName: 'Legacy Teacher',
+      phone: null,
+    });
+    const tx = {
+      school: { findUnique: vi.fn().mockResolvedValue({ id: schoolId }) },
+      user: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        update: vi.fn().mockResolvedValue({ id: userId }),
+      },
+      schoolMembership: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValueOnce({ id: 'other-membership' }) // duplicate employeeId on create
+          .mockResolvedValueOnce({
+            id: membershipId,
+            status: MembershipStatus.ACTIVE,
+            employeeIdEncrypted: null,
+            createdAt: now,
+            updatedAt: now,
+            user: {
+              id: userId,
+              ...u1,
+              isPlatformSuperAdmin: false,
+            },
+          }),
+        update: vi.fn(),
+      },
+      auditLog: { create: vi.fn().mockResolvedValue({ id: 'audit-legacy' }) },
+    };
+    const h = harness(tx, encryption);
+
+    await expect(
+      h.service.create(schoolAdminTenant, {
+        fullName: 'New Teacher',
+        employeeId: 'TCH-DUP',
+        email: 'new@gmail.com',
+      }),
+    ).rejects.toThrow(ConflictException);
+    expect(h.createUser).not.toHaveBeenCalled();
+
+    const updated = await h.service.update(schoolAdminTenant, membershipId, {
+      fullName: 'Legacy Teacher Updated',
+      phone: '9876543210',
+    });
+    expect(updated.fullName).toBe('Legacy Teacher Updated');
+    expect(updated.employeeId).toBeNull();
+    expect(tx.schoolMembership.update).not.toHaveBeenCalled();
   });
 
   it('suspends and reactivates a teacher membership with audit logging', async () => {

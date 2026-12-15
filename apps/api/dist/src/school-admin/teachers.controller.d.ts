@@ -14,6 +14,7 @@ export declare class TeachersController {
         summary: {
             totalTeachers: number;
             activeTeachers: number;
+            inactiveTeachers: number;
             suspendedTeachers: number;
             invitedTeachers: number;
             assignedTeachersInYear: number;
