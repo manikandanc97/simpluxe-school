@@ -1,0 +1,149 @@
+import {
+  Building2,
+  CheckCircle2,
+  IndianRupee,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { cn } from "cn";
+
+type KpiCardTone = "blue" | "green";
+
+interface KpiCardItem {
+  id: string;
+  label: string;
+  value: string;
+  subtitle: string;
+  icon: LucideIcon;
+  tone: KpiCardTone;
+}
+
+const TONE_STYLES: Record<
+  KpiCardTone,
+  {
+    card: string;
+    iconTile: string;
+    value: string;
+  }
+> = {
+  blue: {
+    card: "border-[#dce9f1] bg-[#f2f8fc]",
+    iconTile: "bg-[#dceef7] text-[#086b98]",
+    value: "text-[#102c40]",
+  },
+  green: {
+    card: "border-[#d5e9de] bg-[#f2faf6]",
+    iconTile: "bg-[#dcefe4] text-[#187653]",
+    value: "text-[#187653]",
+  },
+};
+
+interface AnalyticsKpiCardsProps {
+  totalSchools: number;
+  totalStudents: number;
+  activeSchools: number;
+  onboardedInRange: number;
+  rangeLabel: string;
+  estimatedAnnualPlanValueInr: number;
+  eligibleStudents: number;
+  ratePerStudentInr: number;
+}
+
+export function AnalyticsKpiCards({
+  totalSchools,
+  totalStudents,
+  activeSchools,
+  onboardedInRange,
+  rangeLabel,
+  estimatedAnnualPlanValueInr,
+  eligibleStudents,
+  ratePerStudentInr,
+}: AnalyticsKpiCardsProps) {
+  const activeSharePercent =
+    totalSchools > 0 ? Math.round((activeSchools / totalSchools) * 100) : 0;
+
+  const cards: KpiCardItem[] = [
+    {
+      id: "total-schools",
+      label: "Total schools",
+      value: String(totalSchools),
+      subtitle: `+${onboardedInRange} onboarded · ${rangeLabel.toLowerCase()}`,
+      icon: Building2,
+      tone: "blue",
+    },
+    {
+      id: "total-students",
+      label: "Total students",
+      value: totalStudents.toLocaleString("en-IN"),
+      subtitle: `Across ${totalSchools} registered ${totalSchools === 1 ? "school" : "schools"}`,
+      icon: Users,
+      tone: "blue",
+    },
+    {
+      id: "active-schools",
+      label: "Active schools",
+      value: String(activeSchools),
+      subtitle: `${activeSharePercent}% operational · ${Math.max(0, totalSchools - activeSchools)} inactive`,
+      icon: CheckCircle2,
+      tone: "green",
+    },
+    {
+      id: "estimated-plan-value",
+      label: "Estimated annual plan",
+      value: `₹${estimatedAnnualPlanValueInr.toLocaleString("en-IN")}`,
+      subtitle: `${eligibleStudents.toLocaleString("en-IN")} eligible × ₹${ratePerStudentInr}`,
+      icon: IndianRupee,
+      tone: "blue",
+    },
+  ];
+
+  return (
+    <section
+      aria-label="Analytics key metrics"
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 lg:gap-[18px]"
+    >
+      {cards.map((card) => {
+        const Icon = card.icon;
+        const tone = TONE_STYLES[card.tone];
+
+        return (
+          <div
+            key={card.id}
+            className={cn(
+              "flex h-[132px] flex-col justify-between rounded-[14px] border px-[19px] py-[17px] shadow-[0px_3px_10px_0px_rgba(15,43,64,0.05)]",
+              tone.card,
+            )}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-[14px] leading-tight font-semibold text-[#526a7a]">
+                {card.label}
+              </p>
+              <div
+                aria-hidden="true"
+                className={cn(
+                  "flex size-[30px] shrink-0 items-center justify-center rounded-[8px]",
+                  tone.iconTile,
+                )}
+              >
+                <Icon className="size-[17px]" strokeWidth={1.85} />
+              </div>
+            </div>
+
+            <p
+              className={cn(
+                "text-[28px] leading-none font-semibold tracking-tight tabular-nums sm:text-[30px]",
+                tone.value,
+              )}
+            >
+              {card.value}
+            </p>
+
+            <p className="text-[12px] leading-tight text-[#526a7a]">
+              {card.subtitle}
+            </p>
+          </div>
+        );
+      })}
+    </section>
+  );
+}

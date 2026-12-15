@@ -1,0 +1,15 @@
+import * as Prisma from './internal/prismaNamespaceBrowser.js';
+export { Prisma };
+export * as $Enums from './enums.js';
+export * from './enums.js';
+export type School = Prisma.SchoolModel;
+export type User = Prisma.UserModel;
+export type SchoolMembership = Prisma.SchoolMembershipModel;
+export type AcademicYear = Prisma.AcademicYearModel;
+export type Class = Prisma.ClassModel;
+export type Section = Prisma.SectionModel;
+export type Student = Prisma.StudentModel;
+export type StudentEnrollment = Prisma.StudentEnrollmentModel;
+export type ParentStudent = Prisma.ParentStudentModel;
+export type TeacherSectionAssignment = Prisma.TeacherSectionAssignmentModel;
+export type AuditLog = Prisma.AuditLogModel;

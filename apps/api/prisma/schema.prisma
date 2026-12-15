@@ -1,0 +1,340 @@
+// Multi-tenant school management database foundation (Phase 1B)
+// Private `app` schema — backend-only access via Prisma 7 + PostgreSQL adapter.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["app"]
+}
+
+enum SchoolStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+
+  @@map("school_status")
+  @@schema("app")
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+
+  @@map("user_status")
+  @@schema("app")
+}
+
+enum MembershipRole {
+  SCHOOL_ADMIN
+  TEACHER
+  PARENT
+
+  @@map("membership_role")
+  @@schema("app")
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+
+  @@map("membership_status")
+  @@schema("app")
+}
+
+enum StudentStatus {
+  ACTIVE
+  ALUMNI
+  TRANSFERRED
+  INACTIVE
+
+  @@map("student_status")
+  @@schema("app")
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  PROMOTED
+  RETAINED
+  TRANSFERRED
+  GRADUATED
+  WITHDRAWN
+
+  @@map("enrollment_status")
+  @@schema("app")
+}
+
+enum ParentRelationship {
+  MOTHER
+  FATHER
+  GUARDIAN
+
+  @@map("parent_relationship")
+  @@schema("app")
+}
+
+model School {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nameEncrypted    String       @map("name_encrypted")
+  nameHash         String       @map("name_hash")
+  codeEncrypted    String       @map("code_encrypted")
+  codeHash         String       @unique @map("code_hash")
+  cityEncrypted    String       @map("city_encrypted")
+  cityHash         String?      @map("city_hash")
+  emailEncrypted   String?      @map("email_encrypted")
+  emailHash        String?      @map("email_hash")
+  phoneEncrypted   String?      @map("phone_encrypted")
+  addressEncrypted String?      @map("address_encrypted")
+  timezone         String       @default("Asia/Kolkata")
+  status           SchoolStatus @default(ACTIVE)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  memberships               SchoolMembership[]
+  academicYears             AcademicYear[]
+  classes                   Class[]
+  sections                  Section[]
+  students                  Student[]
+  studentEnrollments        StudentEnrollment[]
+  parentStudents            ParentStudent[]
+  teacherSectionAssignments TeacherSectionAssignment[]
+  auditLogs                 AuditLog[]
+
+  @@index([nameHash])
+  @@index([cityHash])
+  @@map("schools")
+  @@schema("app")
+}
+
+model User {
+  // Matches Supabase auth.users.id; credentials are managed exclusively by Supabase Auth.
+  id                   String     @id @db.Uuid
+  emailEncrypted       String     @map("email_encrypted")
+  emailHash            String     @unique @map("email_hash")
+  fullNameEncrypted    String     @map("full_name_encrypted")
+  phoneEncrypted       String?    @map("phone_encrypted")
+  isPlatformSuperAdmin Boolean    @default(false) @map("is_platform_super_admin")
+  status               UserStatus @default(ACTIVE)
+  createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  memberships        SchoolMembership[]
+  invitedMemberships SchoolMembership[] @relation("InvitedByUser")
+  auditLogs          AuditLog[]         @relation("AuditActor")
+
+  @@map("users")
+  @@schema("app")
+}
+
+model SchoolMembership {
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId  String           @map("school_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  role      MembershipRole
+  status    MembershipStatus @default(ACTIVE)
+  invitedBy String?          @map("invited_by") @db.Uuid
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school        School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user          User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  invitedByUser User?  @relation("InvitedByUser", fields: [invitedBy], references: [id], onDelete: SetNull)
+
+  parentLinks        ParentStudent[]
+  teacherAssignments TeacherSectionAssignment[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, userId, role])
+  @@index([userId, status])
+  @@index([schoolId, role, status])
+  @@map("school_memberships")
+  @@schema("app")
+}
+
+model AcademicYear {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  name      String
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  isCurrent Boolean  @default(false) @map("is_current")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school      School              @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  sections    Section[]
+  enrollments StudentEnrollment[]
+
+  // Partial unique index for (school_id) WHERE is_current = true is defined in SQL migration.
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+  @@index([schoolId, isCurrent])
+  @@map("academic_years")
+  @@schema("app")
+}
+
+model Class {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  name         String
+  displayOrder Int      @default(0) @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school   School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  sections Section[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+  @@index([schoolId, displayOrder])
+  @@map("classes")
+  @@schema("app")
+}
+
+model Section {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  academicYearId String   @map("academic_year_id") @db.Uuid
+  classId        String   @map("class_id") @db.Uuid
+  name           String
+  capacity       Int?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear @relation(fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: Restrict)
+  class        Class        @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Restrict)
+
+  enrollments        StudentEnrollment[]
+  teacherAssignments TeacherSectionAssignment[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, academicYearId, id])
+  @@unique([schoolId, academicYearId, classId, name])
+  @@index([schoolId, academicYearId, classId])
+  @@map("sections")
+  @@schema("app")
+}
+
+model Student {
+  // Minimized child PII: optional DOB, no national IDs or medical/biometric columns.
+  id                     String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId               String        @map("school_id") @db.Uuid
+  admissionNoEncrypted   String        @map("admission_no_encrypted")
+  admissionNoHash        String        @map("admission_no_hash")
+  firstNameEncrypted     String        @map("first_name_encrypted")
+  lastNameEncrypted      String        @map("last_name_encrypted")
+  dateOfBirthEncrypted   String?       @map("date_of_birth_encrypted")
+  status                 StudentStatus @default(ACTIVE)
+  createdAt              DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school      School              @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  enrollments StudentEnrollment[]
+  parentLinks ParentStudent[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, admissionNoHash])
+  @@index([schoolId, status])
+  @@map("students")
+  @@schema("app")
+}
+
+model StudentEnrollment {
+  id                   String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId             String           @map("school_id") @db.Uuid
+  studentId            String           @map("student_id") @db.Uuid
+  academicYearId       String           @map("academic_year_id") @db.Uuid
+  sectionId            String           @map("section_id") @db.Uuid
+  rollNumberEncrypted  String?          @map("roll_number_encrypted")
+  status               EnrollmentStatus @default(ACTIVE)
+  previousEnrollmentId String?          @map("previous_enrollment_id") @db.Uuid
+  effectiveFrom        DateTime         @default(now()) @map("effective_from") @db.Date
+  effectiveTo          DateTime?        @map("effective_to") @db.Date
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student      Student      @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  academicYear AcademicYear @relation(fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: Restrict)
+  // Enforces section belongs to the same school AND same academic year.
+  section      Section      @relation(fields: [schoolId, academicYearId, sectionId], references: [schoolId, academicYearId, id], onDelete: Restrict)
+
+  // Enforces promotion/transfer link belongs to the same school AND same student.
+  previousEnrollment StudentEnrollment?  @relation("EnrollmentHistory", fields: [schoolId, studentId, previousEnrollmentId], references: [schoolId, studentId, id], onDelete: Restrict)
+  nextEnrollments    StudentEnrollment[] @relation("EnrollmentHistory")
+
+  // Partial unique index (school_id, student_id, academic_year_id) WHERE status = 'ACTIVE' is defined in SQL migration.
+  @@unique([schoolId, id])
+  @@unique([schoolId, studentId, id])
+  @@index([schoolId, academicYearId, sectionId, status])
+  @@index([schoolId, studentId, academicYearId])
+  @@map("student_enrollments")
+  @@schema("app")
+}
+
+model ParentStudent {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId           String             @map("school_id") @db.Uuid
+  parentMembershipId String             @map("parent_membership_id") @db.Uuid
+  studentId          String             @map("student_id") @db.Uuid
+  relationship       ParentRelationship @default(GUARDIAN)
+  isPrimary          Boolean            @default(false) @map("is_primary")
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school           School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  parentMembership SchoolMembership @relation(fields: [schoolId, parentMembershipId], references: [schoolId, id], onDelete: Restrict)
+  student          Student          @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+
+  @@unique([schoolId, parentMembershipId, studentId])
+  @@index([schoolId, studentId])
+  @@index([schoolId, parentMembershipId])
+  @@map("parent_students")
+  @@schema("app")
+}
+
+model TeacherSectionAssignment {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId            String   @map("school_id") @db.Uuid
+  teacherMembershipId String   @map("teacher_membership_id") @db.Uuid
+  sectionId           String   @map("section_id") @db.Uuid
+  subjectName         String?  @map("subject_name")
+  isClassTeacher      Boolean  @default(false) @map("is_class_teacher")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school            School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  teacherMembership SchoolMembership @relation(fields: [schoolId, teacherMembershipId], references: [schoolId, id], onDelete: Restrict)
+  section           Section          @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Restrict)
+
+  // Unique index with NULLS NOT DISTINCT on (school_id, teacher_membership_id, section_id, subject_name) is defined in SQL migration.
+  @@index([schoolId, sectionId])
+  @@index([schoolId, teacherMembershipId])
+  @@map("teacher_section_assignments")
+  @@schema("app")
+}
+
+model AuditLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String?  @map("school_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id") @db.Uuid
+  metadata    Json?    @db.JsonB
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school    School? @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  actorUser User?   @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+  @@schema("app")
+}
