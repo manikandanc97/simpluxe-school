@@ -182,11 +182,11 @@ export function SuperAdminSettings({
         <TabsContent value="billing" className="space-y-4">
           <div className="rounded-[12px] border border-[#e2e9ed] bg-white p-6 shadow-[0px_3px_10px_0px_rgba(15,43,64,0.03)]">
             <h2 className="text-[16px] font-semibold text-[#102c40]">
-              Plan estimation rate
+              Parent subscription rate
             </h2>
             <p className="mt-1 text-[13px] text-[#526a7a]">
-              Annual plan estimates use ₹{data.ratePerStudentInr} per eligible
-              student per year.
+              Annual subscription estimates use ₹{data.ratePerStudentInr} per
+              eligible student per year. Parents pay Simpluxe directly.
             </p>
           </div>
 

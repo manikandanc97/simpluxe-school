@@ -3,6 +3,7 @@ import test from "node:test";
 import { NextRequest, NextResponse } from "next/server";
 import { callBackendRefresh } from "./backend-auth-client";
 import { signInSchoolAdmin } from "../../features/auth/lib/school-admin-login";
+import { signInSchoolPortal } from "../../features/auth/lib/portal-login";
 import {
   issueCsrfToken,
   setCsrfCookie,
@@ -11,14 +12,25 @@ import {
 } from "./csrf";
 import {
   ACCESS_TOKEN_COOKIE,
+  ACTIVE_ROLE_COOKIE,
   CSRF_COOKIE,
+  OAUTH_FLOW_COOKIE,
   REFRESH_TOKEN_COOKIE,
+  SCHOOL_ID_COOKIE,
+  clearOAuthFlowCookie,
   clearSessionCookies,
+  readOAuthFlowCookie,
   readSessionCookies,
   sealCookieValue,
+  setOAuthFlowCookie,
   setSessionCookies,
   unsealCookieValue,
 } from "./session-cookies";
+import {
+  extractWorkspaceOptions,
+  resolveAuthenticatedDestination,
+} from "./workspace-routing";
+import { POST as selectWorkspacePost } from "../../app/api/auth/select-workspace/route";
 
 test("cookie sealing/unsealing protects tokens and rejects tampered values", () => {
   const sealed = sealCookieValue("secret-jwt-token");
@@ -226,6 +238,286 @@ test("School Admin login surfaces an explicit school choice for multi-school acc
       assert.equal(result.schools?.length, 2);
       assert.equal(result.schools?.[1].code, "DB");
     }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("OAuth flow cookie is sealed, HttpOnly, SameSite=Lax, and expires", () => {
+  const res = NextResponse.json({ ok: true });
+  setOAuthFlowCookie(res, {
+    flowId: "flow-123",
+    state: "state-456",
+    portal: "teacher",
+    schoolId: null,
+    issuedAt: Date.now(),
+  });
+
+  const cookie = res.cookies.get(OAUTH_FLOW_COOKIE);
+  assert.ok(cookie);
+  assert.equal(cookie.httpOnly, true);
+  assert.equal(cookie.sameSite, "lax");
+  assert.equal(cookie.path, "/api/auth/oauth/google");
+
+  const req = new NextRequest("http://localhost:3000/api/auth/oauth/google/callback", {
+    headers: {
+      cookie: `${OAUTH_FLOW_COOKIE}=${cookie.value}`,
+    },
+  });
+  const parsed = readOAuthFlowCookie(req);
+  assert.equal(parsed?.flowId, "flow-123");
+  assert.equal(parsed?.state, "state-456");
+  assert.equal(parsed?.portal, "teacher");
+
+  const expiredRes = NextResponse.json({ ok: true });
+  setOAuthFlowCookie(expiredRes, {
+    flowId: "flow-old",
+    state: "state-old",
+    portal: "parent",
+    schoolId: null,
+    issuedAt: Date.now() - 10 * 60 * 1000,
+  });
+  const expiredReq = new NextRequest("http://localhost:3000/api/auth/oauth/google/callback", {
+    headers: {
+      cookie: `${OAUTH_FLOW_COOKIE}=${expiredRes.cookies.get(OAUTH_FLOW_COOKIE)?.value}`,
+    },
+  });
+  assert.equal(readOAuthFlowCookie(expiredReq), null);
+
+  clearOAuthFlowCookie(res);
+  assert.equal(res.cookies.get(OAUTH_FLOW_COOKIE)?.maxAge, 0);
+});
+
+test("setSessionCookies clears SCHOOL_ID_COOKIE when schoolId is null", () => {
+  const res = NextResponse.json({ ok: true });
+  setSessionCookies(res, {
+    accessToken: "acc-1",
+    refreshToken: "ref-1",
+    expiresIn: 3600,
+    schoolId: null,
+  });
+  assert.equal(res.cookies.get(SCHOOL_ID_COOKIE)?.maxAge, 0);
+});
+
+test("signInSchoolPortal enforces Teacher and Parent portal roles via CSRF-protected BFF", async () => {
+  const originalFetch = globalThis.fetch;
+  let call = 0;
+  globalThis.fetch = (async () => {
+    call += 1;
+    if (call % 2 === 1) {
+      return new Response(JSON.stringify({ csrfToken: "dummy-csrf-token" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(
+      JSON.stringify({
+        tenant: {
+          activeRoles: ["TEACHER"],
+          activeSchoolId: "22222222-2222-4222-8222-222222222222",
+        },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  }) as typeof fetch;
+
+  try {
+    const teacherRes = await signInSchoolPortal("teacher", {
+      email: "teacher@school.edu",
+      password: "Password-123!",
+    });
+    assert.deepEqual(teacherRes, { ok: true });
+
+    const parentMismatchRes = await signInSchoolPortal("parent", {
+      email: "teacher@school.edu",
+      password: "Password-123!",
+    });
+    assert.equal(parentMismatchRes.ok, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("resolveAuthenticatedDestination handles single-role, multi-workspace, suspended, and super-admin routing", () => {
+  const schoolA = "11111111-1111-4111-8111-111111111111";
+  const schoolB = "22222222-2222-4222-8222-222222222222";
+
+  // Super Admin isolation
+  assert.equal(
+    resolveAuthenticatedDestination({
+      user: {},
+      isSuperAdmin: true,
+      memberships: [],
+      activeSchoolId: null,
+      activeRoles: [],
+    }),
+    "/super-admin",
+  );
+
+  // Single-role direct routing
+  assert.equal(
+    resolveAuthenticatedDestination({
+      user: {},
+      isSuperAdmin: false,
+      memberships: [
+        { schoolId: schoolA, schoolName: "A", schoolCode: "A", role: "SCHOOL_ADMIN", status: "ACTIVE" },
+      ],
+      activeSchoolId: schoolA,
+      activeRoles: ["SCHOOL_ADMIN"],
+    }),
+    "/school-admin",
+  );
+  assert.equal(
+    resolveAuthenticatedDestination({
+      user: {},
+      isSuperAdmin: false,
+      memberships: [
+        { schoolId: schoolA, schoolName: "A", schoolCode: "A", role: "TEACHER", status: "ACTIVE" },
+      ],
+      activeSchoolId: schoolA,
+      activeRoles: ["TEACHER"],
+    }),
+    "/teacher",
+  );
+  assert.equal(
+    resolveAuthenticatedDestination({
+      user: {},
+      isSuperAdmin: false,
+      memberships: [
+        { schoolId: schoolA, schoolName: "A", schoolCode: "A", role: "PARENT", status: "ACTIVE" },
+      ],
+      activeSchoolId: schoolA,
+      activeRoles: ["PARENT"],
+    }),
+    "/parent",
+  );
+
+  // Multiple roles in same school -> /select-workspace until chosen
+  const multiRoleTenant = {
+    user: {},
+    isSuperAdmin: false,
+    memberships: [
+      { schoolId: schoolA, schoolName: "A", schoolCode: "A", role: "TEACHER", status: "ACTIVE" },
+      { schoolId: schoolA, schoolName: "A", schoolCode: "A", role: "PARENT", status: "ACTIVE" },
+    ],
+    activeSchoolId: null,
+    activeRoles: [],
+  };
+  assert.equal(resolveAuthenticatedDestination(multiRoleTenant), "/select-workspace");
+
+  // Reloading after choosing TEACHER in same school
+  assert.equal(
+    resolveAuthenticatedDestination(
+      { ...multiRoleTenant, activeSchoolId: schoolA, activeRoles: ["TEACHER", "PARENT"] },
+      "TEACHER",
+    ),
+    "/teacher",
+  );
+
+  // Multiple schools -> /select-workspace
+  assert.equal(
+    resolveAuthenticatedDestination({
+      user: {},
+      isSuperAdmin: false,
+      memberships: [
+        { schoolId: schoolA, schoolName: "A", schoolCode: "A", role: "TEACHER", status: "ACTIVE" },
+        { schoolId: schoolB, schoolName: "B", schoolCode: "B", role: "TEACHER", status: "ACTIVE" },
+      ],
+      activeSchoolId: null,
+      activeRoles: [],
+    }),
+    "/select-workspace",
+  );
+
+  // Suspended / unauthorized -> null
+  assert.equal(
+    resolveAuthenticatedDestination({
+      user: {},
+      isSuperAdmin: false,
+      memberships: [
+        { schoolId: schoolA, schoolName: "A", schoolCode: "A", role: "TEACHER", status: "SUSPENDED" },
+      ],
+      activeSchoolId: null,
+      activeRoles: [],
+    }),
+    null,
+  );
+  assert.equal(extractWorkspaceOptions({
+    user: {},
+    isSuperAdmin: false,
+    memberships: [],
+    activeSchoolId: null,
+    activeRoles: [],
+  }).length, 0);
+});
+
+test("POST /api/auth/select-workspace validates membership server-side and sets/clears cookies", async () => {
+  const originalFetch = globalThis.fetch;
+  const schoolA = "11111111-1111-4111-8111-111111111111";
+  const csrfToken = issueCsrfToken();
+  const sealedAccess = sealCookieValue("acc-token");
+  const sealedRefresh = sealCookieValue("ref-token");
+
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        user: { userId: "u-1" },
+        tenant: {
+          user: { id: "u-1" },
+          isSuperAdmin: false,
+          memberships: [
+            { schoolId: schoolA, schoolName: "School A", schoolCode: "SA", role: "TEACHER", status: "ACTIVE" },
+            { schoolId: schoolA, schoolName: "School A", schoolCode: "SA", role: "PARENT", status: "ACTIVE" },
+          ],
+          activeSchoolId: schoolA,
+          activeRoles: ["TEACHER", "PARENT"],
+        },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    )) as typeof fetch;
+
+  try {
+    // Valid selection sets SCHOOL_ID_COOKIE and ACTIVE_ROLE_COOKIE
+    const okReq = new NextRequest("http://localhost:3000/api/auth/select-workspace", {
+      method: "POST",
+      headers: {
+        origin: "http://localhost:3000",
+        "content-type": "application/json",
+        "x-csrf-token": csrfToken,
+        cookie: [
+          `${CSRF_COOKIE}=${csrfToken}`,
+          `${ACCESS_TOKEN_COOKIE}=${sealedAccess}`,
+          `${REFRESH_TOKEN_COOKIE}=${sealedRefresh}`,
+        ].join("; "),
+      },
+      body: JSON.stringify({ schoolId: schoolA, role: "TEACHER" }),
+    });
+    const okRes = await selectWorkspacePost(okReq);
+    assert.equal(okRes.status, 200);
+    const okBody = (await okRes.json()) as { redirectTo?: string };
+    assert.equal(okBody.redirectTo, "/teacher");
+    assert.equal(okRes.cookies.get(SCHOOL_ID_COOKIE)?.value, schoolA);
+    assert.equal(okRes.cookies.get(ACTIVE_ROLE_COOKIE)?.value, "TEACHER");
+
+    // Client-supplied unauthorized role is rejected with 403 and clears cookies
+    const badReq = new NextRequest("http://localhost:3000/api/auth/select-workspace", {
+      method: "POST",
+      headers: {
+        origin: "http://localhost:3000",
+        "content-type": "application/json",
+        "x-csrf-token": csrfToken,
+        cookie: [
+          `${CSRF_COOKIE}=${csrfToken}`,
+          `${ACCESS_TOKEN_COOKIE}=${sealedAccess}`,
+          `${REFRESH_TOKEN_COOKIE}=${sealedRefresh}`,
+        ].join("; "),
+      },
+      body: JSON.stringify({ schoolId: schoolA, role: "SCHOOL_ADMIN" }),
+    });
+    const badRes = await selectWorkspacePost(badReq);
+    assert.equal(badRes.status, 403);
+    assert.equal(badRes.cookies.get(ACCESS_TOKEN_COOKIE)?.maxAge, 0);
+    assert.equal(badRes.cookies.get(ACTIVE_ROLE_COOKIE)?.maxAge, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }

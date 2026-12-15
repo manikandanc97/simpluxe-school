@@ -16,6 +16,8 @@ import { CryptoModule } from './crypto/crypto.module.js';
 import { validateDatabaseEnv } from './database/database.config.js';
 import { DatabaseModule } from './database/database.module.js';
 import { SuperAdminModule } from './super-admin/super-admin.module.js';
+import { SchoolAdminModule } from './school-admin/school-admin.module.js';
+import { TeacherModule } from './teacher/teacher.module.js';
 import { TenantModule } from './tenant/tenant.module.js';
 function validateEnv(env) {
     validateDatabaseEnv(env);
@@ -44,6 +46,8 @@ AppModule = __decorate([
             AuthModule,
             TenantModule,
             SuperAdminModule,
+            SchoolAdminModule,
+            TeacherModule,
         ],
         controllers: [AppController],
         providers: [AppService],

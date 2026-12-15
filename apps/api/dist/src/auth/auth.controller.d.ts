@@ -1,7 +1,7 @@
 import type { TenantContext } from '../tenant/tenant.types.js';
 import { AuthService } from './auth.service.js';
 import type { AuthenticatedUser } from './auth.types.js';
-import { LoginDto, RefreshDto, SetupPasswordDto } from './dto/auth.dto.js';
+import { LoginDto, OAuthCallbackDto, OAuthStartDto, RefreshDto, SetupPasswordDto } from './dto/auth.dto.js';
 export declare class AuthController {
     private readonly authService;
     constructor(authService: AuthService);
@@ -10,6 +10,8 @@ export declare class AuthController {
     setupPassword(dto: SetupPasswordDto): Promise<{
         success: true;
     }>;
+    startGoogleOAuth(dto: OAuthStartDto): Promise<import("./auth.service.js").OAuthStartResult>;
+    completeGoogleOAuth(dto: OAuthCallbackDto): Promise<import("./auth.service.js").AuthSessionResult>;
     logout(authorization?: string): Promise<{
         success: true;
     }>;

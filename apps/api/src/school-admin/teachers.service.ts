@@ -1,0 +1,1110 @@
+import { randomUUID } from 'node:crypto';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client.js';
+import {
+  MembershipRole,
+  MembershipStatus,
+  UserStatus,
+} from '../../generated/prisma/enums.js';
+import { SupabaseClientsService } from '../auth/supabase-clients.service.js';
+import {
+  buildUserEncryptionData,
+  decryptUserFields,
+} from '../crypto/encrypted-fields.helper.js';
+import { EncryptionService } from '../crypto/encryption.service.js';
+import { TenantContextService } from '../tenant/tenant-context.service.js';
+import type { TenantContext } from '../tenant/tenant.types.js';
+import {
+  TeacherStatusFilter,
+  type CreateTeacherAssignmentDto,
+  type CreateTeacherDto,
+  type ListTeachersQueryDto,
+  type UpdateTeacherAssignmentDto,
+  type UpdateTeacherDto,
+  type UpdateTeacherStatusDto,
+} from './dto/teachers.dto.js';
+
+export interface TeacherAssignmentItem {
+  id: string;
+  sectionId: string;
+  sectionName: string;
+  classId: string;
+  className: string;
+  academicYearId: string;
+  subjectName: string | null;
+  isClassTeacher: boolean;
+  createdAt: Date;
+}
+
+export interface TeacherItem {
+  id: string;
+  membershipId: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  membershipStatus: MembershipStatus;
+  createdAt: Date;
+  updatedAt: Date;
+  assignments: TeacherAssignmentItem[];
+  provisioning?: 'PROVISIONED' | 'EXISTING_USER';
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+  );
+}
+
+@Injectable()
+export class TeachersService {
+  constructor(
+    private readonly tenantContextService: TenantContextService,
+    private readonly encryptionService: EncryptionService,
+    private readonly supabaseClients: SupabaseClientsService,
+  ) {}
+
+  private assertSchoolAdmin(tenant: TenantContext): string {
+    if (
+      tenant.isSuperAdmin ||
+      !tenant.activeSchoolId ||
+      !tenant.activeRoles.includes(MembershipRole.SCHOOL_ADMIN)
+    ) {
+      throw new ForbiddenException('School Admin access required');
+    }
+    return tenant.activeSchoolId;
+  }
+
+  private emailHash(email: string): string {
+    return this.encryptionService.computeBlindIndex(email, {
+      tenantId: 'platform',
+      entity: 'user',
+      field: 'email',
+      normalization: 'email',
+    });
+  }
+
+  private async resolveAcademicYears(
+    tx: Prisma.TransactionClient,
+    schoolId: string,
+    requestedAcademicYearId?: string,
+  ) {
+    const academicYears = await tx.academicYear.findMany({
+      where: { schoolId },
+      orderBy: [{ isCurrent: 'desc' }, { startDate: 'desc' }, { name: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        isCurrent: true,
+      },
+    });
+
+    let selectedAcademicYearId: string | null = null;
+    if (requestedAcademicYearId) {
+      const matched = academicYears.find(
+        (year) => year.id === requestedAcademicYearId,
+      );
+      if (!matched) {
+        throw new NotFoundException('Academic year not found.');
+      }
+      selectedAcademicYearId = matched.id;
+    } else if (academicYears.length > 0) {
+      selectedAcademicYearId =
+        academicYears.find((year) => year.isCurrent)?.id ?? academicYears[0].id;
+    }
+
+    return { academicYears, selectedAcademicYearId };
+  }
+
+  private mapAssignment(row: {
+    id: string;
+    sectionId: string;
+    subjectName: string | null;
+    isClassTeacher: boolean;
+    createdAt: Date;
+    section: {
+      id: string;
+      name: string;
+      academicYearId: string;
+      class: {
+        id: string;
+        name: string;
+      };
+    };
+  }): TeacherAssignmentItem {
+    return {
+      id: row.id,
+      sectionId: row.sectionId,
+      sectionName: row.section.name,
+      classId: row.section.class.id,
+      className: row.section.class.name,
+      academicYearId: row.section.academicYearId,
+      subjectName: row.subjectName,
+      isClassTeacher: row.isClassTeacher,
+      createdAt: row.createdAt,
+    };
+  }
+
+  async list(tenant: TenantContext, query: ListTeachersQueryDto) {
+    const schoolId = this.assertSchoolAdmin(tenant);
+
+    return this.tenantContextService.runInContext(tenant, async (tx) => {
+      const { academicYears, selectedAcademicYearId } =
+        await this.resolveAcademicYears(tx, schoolId, query.academicYearId);
+
+      const memberships = await tx.schoolMembership.findMany({
+        where: {
+          schoolId,
+          role: MembershipRole.TEACHER,
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          user: {
+            select: {
+              id: true,
+              emailEncrypted: true,
+              fullNameEncrypted: true,
+              phoneEncrypted: true,
+            },
+          },
+          teacherAssignments: {
+            where: {
+              schoolId,
+              section: {
+                academicYearId:
+                  selectedAcademicYearId ??
+                  '00000000-0000-0000-0000-000000000000',
+              },
+            },
+            orderBy: [{ createdAt: 'asc' }],
+            select: {
+              id: true,
+              sectionId: true,
+              subjectName: true,
+              isClassTeacher: true,
+              createdAt: true,
+              section: {
+                select: {
+                  id: true,
+                  name: true,
+                  academicYearId: true,
+                  class: {
+                    select: {
+                      id: true,
+                      name: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      const allTeachers: TeacherItem[] = memberships.map((membership) => {
+        const user = decryptUserFields(
+          this.encryptionService,
+          membership.user,
+        );
+        const rawAssignments = Array.isArray(membership.teacherAssignments)
+          ? membership.teacherAssignments
+          : [];
+        return {
+          id: membership.user.id,
+          membershipId: membership.id,
+          fullName: user.fullName,
+          email: user.email,
+          phone: user.phone,
+          membershipStatus: membership.status,
+          createdAt: membership.createdAt,
+          updatedAt: membership.updatedAt,
+          assignments: rawAssignments.map((assignment) =>
+            this.mapAssignment(assignment),
+          ),
+        };
+      });
+
+      const summary = {
+        totalTeachers: allTeachers.length,
+        activeTeachers: allTeachers.filter(
+          (teacher) => teacher.membershipStatus === MembershipStatus.ACTIVE,
+        ).length,
+        suspendedTeachers: allTeachers.filter(
+          (teacher) => teacher.membershipStatus === MembershipStatus.SUSPENDED,
+        ).length,
+        invitedTeachers: allTeachers.filter(
+          (teacher) => teacher.membershipStatus === MembershipStatus.INVITED,
+        ).length,
+        assignedTeachersInYear: allTeachers.filter(
+          (teacher) => teacher.assignments.length > 0,
+        ).length,
+      };
+
+      const statusFilter = query.status ?? TeacherStatusFilter.ALL;
+      const searchTerm = query.search?.trim().toLowerCase() ?? '';
+
+      const filtered = allTeachers.filter((teacher) => {
+        if (
+          statusFilter !== TeacherStatusFilter.ALL &&
+          teacher.membershipStatus !== (statusFilter as unknown as MembershipStatus)
+        ) {
+          return false;
+        }
+        if (!searchTerm) return true;
+        return (
+          teacher.fullName.toLowerCase().includes(searchTerm) ||
+          teacher.email.toLowerCase().includes(searchTerm) ||
+          (teacher.phone?.toLowerCase().includes(searchTerm) ?? false) ||
+          teacher.assignments.some(
+            (a) =>
+              a.className.toLowerCase().includes(searchTerm) ||
+              a.sectionName.toLowerCase().includes(searchTerm) ||
+              (a.subjectName?.toLowerCase().includes(searchTerm) ?? false),
+          )
+        );
+      });
+
+      const pageSize = query.pageSize ?? 10;
+      const totalItems = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+      const page = Math.min(query.page ?? 1, totalPages);
+      const startIndex = (page - 1) * pageSize;
+      const items = filtered.slice(startIndex, startIndex + pageSize);
+
+      return {
+        academicYears,
+        selectedAcademicYearId,
+        summary,
+        pagination: {
+          page,
+          pageSize,
+          totalItems,
+          totalPages,
+        },
+        items,
+      };
+    });
+  }
+
+  async findOne(
+    tenant: TenantContext,
+    membershipId: string,
+    academicYearId?: string,
+  ): Promise<TeacherItem> {
+    const schoolId = this.assertSchoolAdmin(tenant);
+
+    return this.tenantContextService.runInContext(tenant, async (tx) => {
+      const { selectedAcademicYearId } = await this.resolveAcademicYears(
+        tx,
+        schoolId,
+        academicYearId,
+      );
+
+      const membership = await tx.schoolMembership.findFirst({
+        where: {
+          id: membershipId,
+          schoolId,
+          role: MembershipRole.TEACHER,
+        },
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          user: {
+            select: {
+              id: true,
+              emailEncrypted: true,
+              fullNameEncrypted: true,
+              phoneEncrypted: true,
+            },
+          },
+          teacherAssignments: {
+            where: {
+              schoolId,
+              section: {
+                academicYearId:
+                  selectedAcademicYearId ??
+                  '00000000-0000-0000-0000-000000000000',
+              },
+            },
+            orderBy: [{ createdAt: 'asc' }],
+            select: {
+              id: true,
+              sectionId: true,
+              subjectName: true,
+              isClassTeacher: true,
+              createdAt: true,
+              section: {
+                select: {
+                  id: true,
+                  name: true,
+                  academicYearId: true,
+                  class: {
+                    select: {
+                      id: true,
+                      name: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!membership) {
+        throw new NotFoundException('Teacher not found.');
+      }
+
+      const user = decryptUserFields(this.encryptionService, membership.user);
+      const rawAssignments = Array.isArray(membership.teacherAssignments)
+        ? membership.teacherAssignments
+        : [];
+
+      return {
+        id: membership.user.id,
+        membershipId: membership.id,
+        fullName: user.fullName,
+        email: user.email,
+        phone: user.phone,
+        membershipStatus: membership.status,
+        createdAt: membership.createdAt,
+        updatedAt: membership.updatedAt,
+        assignments: rawAssignments.map((assignment) =>
+          this.mapAssignment(assignment),
+        ),
+      };
+    });
+  }
+
+  async create(tenant: TenantContext, dto: CreateTeacherDto): Promise<TeacherItem> {
+    const schoolId = this.assertSchoolAdmin(tenant);
+    const email = dto.email.trim().toLowerCase();
+    const emailHash = this.emailHash(email);
+
+    const preflight = await this.tenantContextService.runInContext(
+      tenant,
+      async (tx) => {
+        const [school, user] = await Promise.all([
+          tx.school.findUnique({ where: { id: schoolId }, select: { id: true } }),
+          tx.user.findUnique({
+            where: { emailHash },
+            select: {
+              id: true,
+              emailEncrypted: true,
+              fullNameEncrypted: true,
+              phoneEncrypted: true,
+              status: true,
+              isPlatformSuperAdmin: true,
+              memberships: {
+                where: { schoolId, role: MembershipRole.TEACHER },
+                select: { id: true },
+                take: 1,
+              },
+            },
+          }),
+        ]);
+        return { school, user };
+      },
+    );
+
+    if (!preflight.school) {
+      throw new NotFoundException('School not found.');
+    }
+
+    if (preflight.user?.memberships.length) {
+      throw new ConflictException(
+        'This user already has a Teacher membership for this school.',
+      );
+    }
+
+    if (preflight.user) {
+      if (
+        preflight.user.status !== UserStatus.ACTIVE ||
+        preflight.user.isPlatformSuperAdmin
+      ) {
+        throw new ForbiddenException(
+          'This account is not eligible for Teacher assignment.',
+        );
+      }
+
+      const existingUser = decryptUserFields(
+        this.encryptionService,
+        preflight.user,
+      );
+
+      try {
+        return await this.tenantContextService.runInContext(
+          tenant,
+          async (tx) => {
+            const membership = await tx.schoolMembership.create({
+              data: {
+                schoolId,
+                userId: preflight.user!.id,
+                role: MembershipRole.TEACHER,
+                status: MembershipStatus.ACTIVE,
+                invitedBy: tenant.user.id,
+              },
+            });
+
+            await tx.auditLog.create({
+              data: {
+                schoolId,
+                actorUserId: tenant.user.id,
+                action: 'TEACHER_ASSIGNED',
+                entityType: 'SchoolMembership',
+                entityId: membership.id,
+                metadata: this.encryptionService.sanitizeAuditMetadata({
+                  role: MembershipRole.TEACHER,
+                  status: MembershipStatus.ACTIVE,
+                  provisioning: 'EXISTING_USER',
+                }) as Prisma.InputJsonValue,
+              },
+            });
+
+            return {
+              id: preflight.user!.id,
+              membershipId: membership.id,
+              fullName: existingUser.fullName,
+              email: existingUser.email,
+              phone: existingUser.phone,
+              membershipStatus: membership.status,
+              createdAt: membership.createdAt,
+              updatedAt: membership.updatedAt,
+              assignments: [],
+              provisioning: 'EXISTING_USER' as const,
+            };
+          },
+        );
+      } catch (error) {
+        if (isUniqueConstraintError(error)) {
+          throw new ConflictException(
+            'This user already has a Teacher membership for this school.',
+          );
+        }
+        throw error;
+      }
+    }
+
+    const provisionNonce = randomUUID();
+    const provisionStartedAt = Date.now();
+    const { data, error } = await this.supabaseClients
+      .getAdminClient()
+      .auth.admin.createUser({
+        email,
+        email_confirm: true,
+        user_metadata: {
+          simpluxe_role: MembershipRole.TEACHER,
+          school_id: schoolId,
+          simpluxe_provision_nonce: provisionNonce,
+        },
+      });
+
+    if (error || !data.user?.id) {
+      throw new ConflictException(
+        'Unable to provision this Google email. It may already belong to an Auth account requiring reconciliation.',
+      );
+    }
+
+    const authUserId = data.user.id;
+    try {
+      const encryptedUser = buildUserEncryptionData(
+        this.encryptionService,
+        authUserId,
+        {
+          email,
+          fullName: dto.fullName,
+          phone: dto.phone ?? null,
+        },
+      );
+
+      return await this.tenantContextService.runInContext(
+        tenant,
+        async (tx) => {
+          const school = await tx.school.findUnique({
+            where: { id: schoolId },
+            select: { id: true },
+          });
+          if (!school) {
+            throw new NotFoundException('School not found.');
+          }
+
+          const user = await tx.user.create({
+            data: {
+              id: authUserId,
+              ...encryptedUser,
+              isPlatformSuperAdmin: false,
+              status: UserStatus.ACTIVE,
+            },
+          });
+
+          const membership = await tx.schoolMembership.create({
+            data: {
+              schoolId,
+              userId: user.id,
+              role: MembershipRole.TEACHER,
+              status: MembershipStatus.ACTIVE,
+              invitedBy: tenant.user.id,
+            },
+          });
+
+          await tx.auditLog.create({
+            data: {
+              schoolId,
+              actorUserId: tenant.user.id,
+              action: 'TEACHER_PROVISIONED',
+              entityType: 'SchoolMembership',
+              entityId: membership.id,
+              metadata: this.encryptionService.sanitizeAuditMetadata({
+                role: MembershipRole.TEACHER,
+                status: MembershipStatus.ACTIVE,
+                provisioning: 'PROVISIONED',
+                encrypted: true,
+              }) as Prisma.InputJsonValue,
+            },
+          });
+
+          return {
+            id: user.id,
+            membershipId: membership.id,
+            fullName: dto.fullName,
+            email,
+            phone: dto.phone ?? null,
+            membershipStatus: membership.status,
+            createdAt: membership.createdAt,
+            updatedAt: membership.updatedAt,
+            assignments: [],
+            provisioning: 'PROVISIONED' as const,
+          };
+        },
+      );
+    } catch (error) {
+      const authCreatedAt = Date.parse(data.user.created_at ?? '');
+      const returnedNonce = data.user.user_metadata?.simpluxe_provision_nonce;
+      const isDefinitelyCreatedByThisOperation =
+        returnedNonce === provisionNonce &&
+        Number.isFinite(authCreatedAt) &&
+        authCreatedAt >= provisionStartedAt - 5_000;
+
+      if (!isDefinitelyCreatedByThisOperation) {
+        throw new InternalServerErrorException(
+          'Teacher provisioning could not be completed and requires Auth reconciliation.',
+        );
+      }
+
+      const compensation = await this.supabaseClients
+        .getAdminClient()
+        .auth.admin.deleteUser(authUserId)
+        .catch(() => ({ error: new Error('Auth compensation failed') }));
+
+      if (compensation.error) {
+        throw new InternalServerErrorException(
+          'Teacher provisioning could not be completed and requires Auth reconciliation.',
+        );
+      }
+
+      if (isUniqueConstraintError(error)) {
+        throw new ConflictException(
+          'This teacher or membership was provisioned concurrently.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async update(
+    tenant: TenantContext,
+    membershipId: string,
+    dto: UpdateTeacherDto,
+  ): Promise<TeacherItem> {
+    const schoolId = this.assertSchoolAdmin(tenant);
+
+    return this.tenantContextService.runInContext(tenant, async (tx) => {
+      const existing = await tx.schoolMembership.findFirst({
+        where: {
+          id: membershipId,
+          schoolId,
+          role: MembershipRole.TEACHER,
+        },
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          user: {
+            select: {
+              id: true,
+              emailEncrypted: true,
+              fullNameEncrypted: true,
+              phoneEncrypted: true,
+              isPlatformSuperAdmin: true,
+            },
+          },
+        },
+      });
+
+      if (!existing) {
+        throw new NotFoundException('Teacher not found.');
+      }
+      if (existing.user.isPlatformSuperAdmin) {
+        throw new ForbiddenException('This account cannot be modified.');
+      }
+
+      const currentUser = decryptUserFields(
+        this.encryptionService,
+        existing.user,
+      );
+      const nextPhone = dto.phone === undefined ? currentUser.phone : dto.phone;
+      const encryptedUpdate = buildUserEncryptionData(
+        this.encryptionService,
+        existing.user.id,
+        {
+          email: currentUser.email,
+          fullName: dto.fullName,
+          phone: nextPhone,
+        },
+      );
+
+      await tx.user.update({
+        where: { id: existing.user.id },
+        data: encryptedUpdate,
+      });
+
+      await tx.auditLog.create({
+        data: {
+          schoolId,
+          actorUserId: tenant.user.id,
+          action: 'TEACHER_UPDATED',
+          entityType: 'SchoolMembership',
+          entityId: existing.id,
+          metadata: this.encryptionService.sanitizeAuditMetadata({
+            role: MembershipRole.TEACHER,
+            updatedFields: ['fullName', ...(dto.phone !== undefined ? ['phone'] : [])],
+          }) as Prisma.InputJsonValue,
+        },
+      });
+
+      return {
+        id: existing.user.id,
+        membershipId: existing.id,
+        fullName: dto.fullName,
+        email: currentUser.email,
+        phone: nextPhone,
+        membershipStatus: existing.status,
+        createdAt: existing.createdAt,
+        updatedAt: new Date(),
+        assignments: [],
+      };
+    });
+  }
+
+  async updateStatus(
+    tenant: TenantContext,
+    membershipId: string,
+    dto: UpdateTeacherStatusDto,
+  ): Promise<TeacherItem> {
+    const schoolId = this.assertSchoolAdmin(tenant);
+
+    if (
+      dto.status !== MembershipStatus.ACTIVE &&
+      dto.status !== MembershipStatus.SUSPENDED
+    ) {
+      throw new ForbiddenException('Unsupported membership status transition.');
+    }
+
+    return this.tenantContextService.runInContext(tenant, async (tx) => {
+      const existing = await tx.schoolMembership.findFirst({
+        where: {
+          id: membershipId,
+          schoolId,
+          role: MembershipRole.TEACHER,
+        },
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          user: {
+            select: {
+              id: true,
+              emailEncrypted: true,
+              fullNameEncrypted: true,
+              phoneEncrypted: true,
+              status: true,
+              isPlatformSuperAdmin: true,
+            },
+          },
+        },
+      });
+
+      if (!existing) {
+        throw new NotFoundException('Teacher not found.');
+      }
+
+      if (
+        existing.user.status !== UserStatus.ACTIVE ||
+        existing.user.isPlatformSuperAdmin
+      ) {
+        throw new ForbiddenException(
+          'This account is not eligible for status updates.',
+        );
+      }
+
+      const membership =
+        existing.status === dto.status
+          ? existing
+          : await tx.schoolMembership.update({
+              where: { id: existing.id },
+              data: { status: dto.status },
+              select: {
+                id: true,
+                status: true,
+                createdAt: true,
+                updatedAt: true,
+              },
+            });
+
+      if (existing.status !== dto.status) {
+        await tx.auditLog.create({
+          data: {
+            schoolId,
+            actorUserId: tenant.user.id,
+            action:
+              dto.status === MembershipStatus.ACTIVE
+                ? 'TEACHER_REACTIVATED'
+                : 'TEACHER_SUSPENDED',
+            entityType: 'SchoolMembership',
+            entityId: membership.id,
+            metadata: this.encryptionService.sanitizeAuditMetadata({
+              role: MembershipRole.TEACHER,
+              previousStatus: existing.status,
+              status: membership.status,
+            }) as Prisma.InputJsonValue,
+          },
+        });
+      }
+
+      const user = decryptUserFields(this.encryptionService, existing.user);
+      return {
+        id: existing.user.id,
+        membershipId: membership.id,
+        fullName: user.fullName,
+        email: user.email,
+        phone: user.phone,
+        membershipStatus: membership.status,
+        createdAt: membership.createdAt,
+        updatedAt: membership.updatedAt,
+        assignments: [],
+      };
+    });
+  }
+
+  async createAssignment(
+    tenant: TenantContext,
+    membershipId: string,
+    dto: CreateTeacherAssignmentDto,
+  ): Promise<TeacherAssignmentItem> {
+    const schoolId = this.assertSchoolAdmin(tenant);
+    const subjectName = dto.subjectName?.trim() || null;
+    const isClassTeacher = dto.isClassTeacher ?? false;
+
+    try {
+      return await this.tenantContextService.runInContext(
+        tenant,
+        async (tx) => {
+          const [membership, section] = await Promise.all([
+            tx.schoolMembership.findFirst({
+              where: {
+                id: membershipId,
+                schoolId,
+                role: MembershipRole.TEACHER,
+              },
+              select: { id: true, status: true },
+            }),
+            tx.section.findFirst({
+              where: {
+                id: dto.sectionId,
+                schoolId,
+              },
+              select: {
+                id: true,
+                name: true,
+                academicYearId: true,
+                class: {
+                  select: {
+                    id: true,
+                    name: true,
+                  },
+                },
+              },
+            }),
+          ]);
+
+          if (!membership) {
+            throw new NotFoundException('Teacher not found.');
+          }
+          if (membership.status === MembershipStatus.SUSPENDED) {
+            throw new ConflictException(
+              'Suspended teachers cannot receive new section assignments.',
+            );
+          }
+          if (!section) {
+            throw new NotFoundException(
+              'Section not found for this school.',
+            );
+          }
+
+          const duplicate = await tx.teacherSectionAssignment.findFirst({
+            where: {
+              schoolId,
+              teacherMembershipId: membership.id,
+              sectionId: section.id,
+              subjectName,
+            },
+            select: { id: true },
+          });
+
+          if (duplicate) {
+            throw new ConflictException(
+              'This teacher is already assigned to this section and subject.',
+            );
+          }
+
+          const created = await tx.teacherSectionAssignment.create({
+            data: {
+              schoolId,
+              teacherMembershipId: membership.id,
+              sectionId: section.id,
+              subjectName,
+              isClassTeacher,
+            },
+            select: {
+              id: true,
+              sectionId: true,
+              subjectName: true,
+              isClassTeacher: true,
+              createdAt: true,
+            },
+          });
+
+          await tx.auditLog.create({
+            data: {
+              schoolId,
+              actorUserId: tenant.user.id,
+              action: 'TEACHER_SECTION_ASSIGNED',
+              entityType: 'TeacherSectionAssignment',
+              entityId: created.id,
+              metadata: this.encryptionService.sanitizeAuditMetadata({
+                teacherMembershipId: membership.id,
+                sectionId: section.id,
+                academicYearId: section.academicYearId,
+                isClassTeacher,
+                hasSubject: subjectName !== null,
+              }) as Prisma.InputJsonValue,
+            },
+          });
+
+          return {
+            id: created.id,
+            sectionId: created.sectionId,
+            sectionName: section.name,
+            classId: section.class.id,
+            className: section.class.name,
+            academicYearId: section.academicYearId,
+            subjectName: created.subjectName,
+            isClassTeacher: created.isClassTeacher,
+            createdAt: created.createdAt,
+          };
+        },
+      );
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw new ConflictException(
+          'This teacher is already assigned to this section and subject.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async updateAssignment(
+    tenant: TenantContext,
+    membershipId: string,
+    assignmentId: string,
+    dto: UpdateTeacherAssignmentDto,
+  ): Promise<TeacherAssignmentItem> {
+    const schoolId = this.assertSchoolAdmin(tenant);
+
+    try {
+      return await this.tenantContextService.runInContext(
+        tenant,
+        async (tx) => {
+          const existing = await tx.teacherSectionAssignment.findFirst({
+            where: {
+              id: assignmentId,
+              schoolId,
+              teacherMembershipId: membershipId,
+            },
+            select: {
+              id: true,
+              sectionId: true,
+              subjectName: true,
+              isClassTeacher: true,
+              createdAt: true,
+              section: {
+                select: {
+                  id: true,
+                  name: true,
+                  academicYearId: true,
+                  class: {
+                    select: {
+                      id: true,
+                      name: true,
+                    },
+                  },
+                },
+              },
+            },
+          });
+
+          if (!existing) {
+            throw new NotFoundException('Teacher assignment not found.');
+          }
+
+          const nextSubjectName =
+            dto.subjectName === undefined
+              ? existing.subjectName
+              : dto.subjectName?.trim() || null;
+          const nextIsClassTeacher =
+            dto.isClassTeacher === undefined
+              ? existing.isClassTeacher
+              : dto.isClassTeacher;
+
+          if (nextSubjectName !== existing.subjectName) {
+            const duplicate = await tx.teacherSectionAssignment.findFirst({
+              where: {
+                schoolId,
+                teacherMembershipId: membershipId,
+                sectionId: existing.sectionId,
+                subjectName: nextSubjectName,
+                NOT: { id: existing.id },
+              },
+              select: { id: true },
+            });
+            if (duplicate) {
+              throw new ConflictException(
+                'This teacher is already assigned to this section and subject.',
+              );
+            }
+          }
+
+          const updated = await tx.teacherSectionAssignment.update({
+            where: { id: existing.id },
+            data: {
+              subjectName: nextSubjectName,
+              isClassTeacher: nextIsClassTeacher,
+            },
+            select: {
+              id: true,
+              sectionId: true,
+              subjectName: true,
+              isClassTeacher: true,
+              createdAt: true,
+            },
+          });
+
+          await tx.auditLog.create({
+            data: {
+              schoolId,
+              actorUserId: tenant.user.id,
+              action: 'TEACHER_SECTION_ASSIGNMENT_UPDATED',
+              entityType: 'TeacherSectionAssignment',
+              entityId: updated.id,
+              metadata: this.encryptionService.sanitizeAuditMetadata({
+                teacherMembershipId: membershipId,
+                sectionId: existing.sectionId,
+                isClassTeacher: nextIsClassTeacher,
+              }) as Prisma.InputJsonValue,
+            },
+          });
+
+          return {
+            id: updated.id,
+            sectionId: updated.sectionId,
+            sectionName: existing.section.name,
+            classId: existing.section.class.id,
+            className: existing.section.class.name,
+            academicYearId: existing.section.academicYearId,
+            subjectName: updated.subjectName,
+            isClassTeacher: updated.isClassTeacher,
+            createdAt: updated.createdAt,
+          };
+        },
+      );
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw new ConflictException(
+          'This teacher is already assigned to this section and subject.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async deleteAssignment(
+    tenant: TenantContext,
+    membershipId: string,
+    assignmentId: string,
+  ): Promise<{ deleted: true; id: string }> {
+    const schoolId = this.assertSchoolAdmin(tenant);
+
+    return this.tenantContextService.runInContext(tenant, async (tx) => {
+      const existing = await tx.teacherSectionAssignment.findFirst({
+        where: {
+          id: assignmentId,
+          schoolId,
+          teacherMembershipId: membershipId,
+        },
+        select: {
+          id: true,
+          sectionId: true,
+        },
+      });
+
+      if (!existing) {
+        throw new NotFoundException('Teacher assignment not found.');
+      }
+
+      await tx.teacherSectionAssignment.delete({
+        where: { id: existing.id },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          schoolId,
+          actorUserId: tenant.user.id,
+          action: 'TEACHER_SECTION_UNASSIGNED',
+          entityType: 'TeacherSectionAssignment',
+          entityId: existing.id,
+          metadata: this.encryptionService.sanitizeAuditMetadata({
+            teacherMembershipId: membershipId,
+            sectionId: existing.sectionId,
+          }) as Prisma.InputJsonValue,
+        },
+      });
+
+      return { deleted: true, id: existing.id };
+    });
+  }
+}

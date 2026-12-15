@@ -9,8 +9,14 @@ const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
   schoolId: z.string().uuid().optional(),
-  portal: z.enum(["super-admin", "school-admin"]).optional(),
+  portal: z.enum(["super-admin", "school-admin", "teacher", "parent"]).optional(),
 });
+
+const SCHOOL_PORTAL_ROLE = {
+  "school-admin": { role: "SCHOOL_ADMIN", label: "School Admin" },
+  teacher: { role: "TEACHER", label: "Teacher" },
+  parent: { role: "PARENT", label: "Parent" },
+} as const;
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const csrf = validateCsrfRequest(request);
@@ -54,28 +60,61 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return response;
   }
 
-  if (parsedBody.portal === "school-admin") {
+  if (parsedBody.portal === "super-admin" && !upstream.data.tenant.isSuperAdmin) {
+    await callBackendLogout(upstream.data.accessToken);
+    const response = privateJsonResponse(
+      { error: "Super Admin access is required" },
+      403,
+    );
+    clearSessionCookies(response);
+    return response;
+  }
+
+  if (parsedBody.portal && parsedBody.portal !== "super-admin") {
+    const portalMeta = SCHOOL_PORTAL_ROLE[parsedBody.portal];
+    if (upstream.data.tenant.isSuperAdmin) {
+      await callBackendLogout(upstream.data.accessToken);
+      const response = privateJsonResponse(
+        { error: `${portalMeta.label} access is required` },
+        403,
+      );
+      clearSessionCookies(response);
+      return response;
+    }
+
+    const matchingMemberships = upstream.data.tenant.memberships.filter(
+      (membership) => membership.role === portalMeta.role,
+    );
     const schoolIds = [
       ...new Set(
-        upstream.data.tenant.memberships
-          .filter((membership) => membership.role === "SCHOOL_ADMIN")
+        matchingMemberships
           .map((membership) => membership.schoolId)
           .filter((id): id is string => typeof id === "string"),
       ),
     ];
-    const selectedSchoolId = parsedBody.schoolId ?? (schoolIds.length === 1 ? schoolIds[0] : null);
+    const selectedSchoolId =
+      parsedBody.schoolId ?? (schoolIds.length === 1 ? schoolIds[0] : null);
     if (!selectedSchoolId || !schoolIds.includes(selectedSchoolId)) {
       await callBackendLogout(upstream.data.accessToken);
-      const schools = upstream.data.tenant.memberships
-        .filter((membership) => membership.role === "SCHOOL_ADMIN" && typeof membership.schoolId === "string")
+      const schools = matchingMemberships
+        .filter((membership) => typeof membership.schoolId === "string")
         .map((membership) => ({
           id: membership.schoolId as string,
-          name: typeof membership.schoolName === "string" ? membership.schoolName : "School",
-          code: typeof membership.schoolCode === "string" ? membership.schoolCode : "",
+          name:
+            typeof membership.schoolName === "string"
+              ? membership.schoolName
+              : "School",
+          code:
+            typeof membership.schoolCode === "string"
+              ? membership.schoolCode
+              : "",
         }));
       const response = privateJsonResponse(
         {
-          error: schoolIds.length > 1 ? "Select a school to continue" : "School Admin access is required",
+          error:
+            schoolIds.length > 1
+              ? "Select a school to continue"
+              : `${portalMeta.label} access is required`,
           ...(schoolIds.length > 1 ? { selectionRequired: true, schools } : {}),
         },
         403,
@@ -89,8 +128,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         password: parsedBody.password,
         schoolId: selectedSchoolId,
       });
-      if (!upstream.data || !upstream.data.tenant.activeRoles.includes("SCHOOL_ADMIN")) {
-        const response = privateJsonResponse({ error: "School Admin access is required" }, 403);
+      if (
+        !upstream.data ||
+        !upstream.data.tenant.activeRoles.includes(portalMeta.role)
+      ) {
+        const response = privateJsonResponse(
+          { error: `${portalMeta.label} access is required` },
+          403,
+        );
         clearSessionCookies(response);
         return response;
       }

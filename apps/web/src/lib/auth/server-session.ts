@@ -9,14 +9,18 @@ import {
 } from "./backend-auth-client";
 import {
   ACCESS_TOKEN_COOKIE,
+  ACTIVE_ROLE_COOKIE,
+  isWorkspaceRole,
   REFRESH_TOKEN_COOKIE,
   SCHOOL_ID_COOKIE,
   unsealCookieValue,
+  type WorkspaceRole,
 } from "./session-cookies";
 
 export interface VerifiedServerSession {
   user: Record<string, unknown>;
   tenant: BackendAuthSessionPayload["tenant"];
+  activeRole: WorkspaceRole | null;
 }
 
 export const getServerSession = cache(
@@ -30,6 +34,8 @@ export const getServerSession = cache(
       cookieStore.get(REFRESH_TOKEN_COOKIE)?.value,
     );
     const schoolId = cookieStore.get(SCHOOL_ID_COOKIE)?.value ?? null;
+    const rawRole = cookieStore.get(ACTIVE_ROLE_COOKIE)?.value;
+    const activeRole = isWorkspaceRole(rawRole) ? rawRole : null;
 
     if (accessToken) {
       const sessionRes = await callBackendSession(accessToken, schoolId);
@@ -37,6 +43,7 @@ export const getServerSession = cache(
         return {
           user: sessionRes.data.user,
           tenant: sessionRes.data.tenant,
+          activeRole,
         };
       }
 
@@ -57,6 +64,7 @@ export const getServerSession = cache(
     return {
       user: refreshed.data.user,
       tenant: refreshed.data.tenant,
+      activeRole,
     };
   },
 );
@@ -71,14 +79,34 @@ export async function requireSuperAdminSession(): Promise<VerifiedServerSession>
 }
 
 export async function requireSchoolAdminSession(): Promise<VerifiedServerSession> {
+  return requireSchoolRoleSession("SCHOOL_ADMIN");
+}
+
+export async function requireTeacherSession(): Promise<VerifiedServerSession> {
+  return requireSchoolRoleSession("TEACHER");
+}
+
+export async function requireParentSession(): Promise<VerifiedServerSession> {
+  return requireSchoolRoleSession("PARENT");
+}
+
+async function requireSchoolRoleSession(
+  role: WorkspaceRole,
+): Promise<VerifiedServerSession> {
   const session = await getServerSession();
-  if (
-    !session ||
-    session.tenant.isSuperAdmin ||
-    !session.tenant.activeSchoolId ||
-    !session.tenant.activeRoles.includes("SCHOOL_ADMIN")
-  ) {
-    redirect("/school-admin/login");
+  if (!session || session.tenant.isSuperAdmin) {
+    redirect("/");
   }
+
+  if (
+    !session.tenant.activeSchoolId ||
+    !session.tenant.activeRoles.includes(role)
+  ) {
+    if (session.tenant.memberships.length > 1) {
+      redirect("/select-workspace");
+    }
+    redirect("/");
+  }
+
   return session;
 }

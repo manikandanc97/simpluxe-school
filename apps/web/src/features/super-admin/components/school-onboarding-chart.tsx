@@ -25,9 +25,13 @@ const onboardingChartConfig = {
 
 interface SchoolOnboardingChartProps {
   data: OverviewDataResponse["onboardingByMonth"];
+  rangeLabel?: string;
 }
 
-export function SchoolOnboardingChart({ data }: SchoolOnboardingChartProps) {
+export function SchoolOnboardingChart({
+  data,
+  rangeLabel = "Last 6 months",
+}: SchoolOnboardingChartProps) {
   const maxSchools = data.reduce(
     (max, item) => (item.schools > max ? item.schools : max),
     0,
@@ -48,7 +52,7 @@ export function SchoolOnboardingChart({ data }: SchoolOnboardingChartProps) {
           </p>
         </div>
         <span className="pt-1 text-[12px] whitespace-nowrap text-[#526a7a]">
-          Last 6 months
+          {rangeLabel}
         </span>
       </div>
 
@@ -90,9 +94,9 @@ export function SchoolOnboardingChart({ data }: SchoolOnboardingChartProps) {
               radius={[5, 5, 5, 5]}
               maxBarSize={42}
             >
-              {data.map((entry) => (
+              {data.map((entry, index) => (
                 <Cell
-                  key={entry.month}
+                  key={`${entry.month}-${index}`}
                   fill={entry.isCurrent ? "#086b98" : "#8bc6e3"}
                 />
               ))}

@@ -16,16 +16,16 @@ export function BrandLogo({ collapsed = false, className }: BrandLogoProps) {
         <svg
           viewBox="0 0 24 24"
           fill="none"
-          className="size-4.5"
+          className="size-5"
           xmlns="http://www.w3.org/2000/svg"
         >
           <path
-            d="M15.5 7.5C15.5 6.11929 14.1569 5 12.5 5H9.5C7.84315 5 6.5 6.11929 6.5 7.5C6.5 8.88071 7.84315 10 9.5 10H14.5C16.1569 10 17.5 11.1193 17.5 12.5C17.5 13.8807 16.1569 15 14.5 15H11.5C9.84315 15 8.5 13.8807 8.5 12.5"
+            d="M16.2 7.2C15.4 5.5 13.8 4.75 11.8 4.75C9.1 4.75 7.5 6.2 7.5 8.1C7.5 10.1 9.1 11.1 12 11.9C14.9 12.7 16.5 13.7 16.5 15.9C16.5 17.8 14.9 19.25 12.2 19.25C10.1 19.25 8.5 18.45 7.7 16.8"
             stroke="currentColor"
-            strokeWidth="2.2"
+            strokeWidth="2.3"
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
-          <circle cx="15.5" cy="17.5" r="1.5" fill="currentColor" />
         </svg>
       </div>
 

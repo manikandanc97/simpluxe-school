@@ -94,14 +94,17 @@ export function SubscriptionDetailDialog({
                 <div className="rounded-[12px] border border-[#dce9f1] bg-[#f2f8fc] p-4">
                   <div className="flex items-center gap-2 text-[12px] font-semibold text-[#526a7a]">
                     <IndianRupee className="size-3.5 text-[#086b98]" />
-                    <span>Estimated annual plan</span>
+                    <span>Estimated subscription value</span>
                   </div>
                   <p className="mt-2 text-[24px] leading-none font-semibold text-[#102c40] tabular-nums">
-                    ₹{subscription.estimatedAnnualPlanInr.toLocaleString("en-IN")}
+                    ₹
+                    {subscription.estimatedAnnualPlanInr.toLocaleString(
+                      "en-IN",
+                    )}
                   </p>
                   <p className="mt-1.5 text-[12px] text-[#526a7a] tabular-nums">
                     {subscription.schoolStatus === "ACTIVE"
-                      ? `${subscription.studentCount.toLocaleString("en-IN")} students × ₹${ratePerStudentInr}`
+                      ? `${subscription.studentCount.toLocaleString("en-IN")} eligible students × ₹${ratePerStudentInr}`
                       : "Inactive school (₹0 estimate)"}
                   </p>
                 </div>
@@ -115,15 +118,16 @@ export function SubscriptionDetailDialog({
                     {subscription.academicYear ?? "Not configured"}
                   </p>
                   <p className="mt-1.5 text-[12px] text-[#526a7a] tabular-nums">
-                    {subscription.studentCount.toLocaleString("en-IN")} enrolled{" "}
+                    {subscription.studentCount.toLocaleString("en-IN")} eligible{" "}
                     {subscription.studentCount === 1 ? "student" : "students"}
                   </p>
                 </div>
               </div>
 
               <div className="rounded-[10px] border border-[#edf2f6] bg-[#f6f9fb] px-4 py-3 text-[12px] leading-relaxed text-[#526a7a]">
-                Invoicing and payment collection are not enabled yet. This view
-                reflects the live school status and student count estimate only.
+                Parents will pay Simpluxe directly. Invoicing and payment
+                collection are not enabled yet, so this view shows an estimate
+                only and not collected revenue.
               </div>
             </div>
 

@@ -8,28 +8,18 @@ import {
   AlertCircle,
   ChevronLeft,
   Loader2,
-  Pencil,
   Plus,
   Save,
-  Trash2,
   X,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  generateSchoolCode,
   schoolProfileSchema,
   type SchoolProfileFormValues,
 } from "../lib/add-school-schema";
@@ -101,10 +91,12 @@ const SchoolFormCard = React.memo(function SchoolFormCard({
   onCancel,
 }: SchoolFormCardProps) {
   const [formError, setFormError] = React.useState<string | null>(null);
+  const hasInitialSchoolCode = Boolean(defaultValues.code);
   const {
     register,
     handleSubmit,
     setError,
+    setValue,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<SchoolProfileFormValues>({
     resolver: zodResolver(schoolProfileSchema),
@@ -144,6 +136,19 @@ const SchoolFormCard = React.memo(function SchoolFormCard({
       window.removeEventListener("beforeunload", handleBeforeUnload);
     };
   }, [isDirty]);
+
+  const handleSchoolNameChange = React.useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      if (hasInitialSchoolCode) {
+        return;
+      }
+      setValue("code", generateSchoolCode(event.target.value), {
+        shouldValidate: Boolean(errors.code),
+        shouldDirty: true,
+      });
+    },
+    [errors.code, hasInitialSchoolCode, setValue]
+  );
 
   const SubmitIcon = submitIcon === "save" ? Save : Plus;
 
@@ -195,7 +200,9 @@ const SchoolFormCard = React.memo(function SchoolFormCard({
                     errors.name ? "school-name-error" : undefined
                   }
                   className={FIELD_CLASSNAME}
-                  {...register("name")}
+                  {...register("name", {
+                    onChange: handleSchoolNameChange,
+                  })}
                 />
                 <FieldError
                   id="school-name-error"
@@ -213,11 +220,11 @@ const SchoolFormCard = React.memo(function SchoolFormCard({
                     id="school-code"
                     type="text"
                     maxLength={20}
-                    placeholder="e.g. GVS-CBE-01"
-                    autoCorrect="off"
-                    autoCapitalize="none"
+                    placeholder="Auto-generated from school name"
+                    readOnly
+                    aria-readonly="true"
+                    tabIndex={-1}
                     spellCheck={false}
-                    enterKeyHint="next"
                     aria-required="true"
                     aria-invalid={Boolean(errors.code)}
                     aria-describedby={
@@ -225,14 +232,14 @@ const SchoolFormCard = React.memo(function SchoolFormCard({
                         ? "school-code-hint school-code-error"
                         : "school-code-hint"
                     }
-                    className={FIELD_CLASSNAME}
+                    className={`${FIELD_CLASSNAME} cursor-not-allowed bg-[#f6f9fb] text-[#526a7a] hover:border-[#e2e9ed] focus-visible:border-[#e2e9ed] focus-visible:ring-0`}
                     {...register("code")}
                   />
                   <p
                     id="school-code-hint"
                     className="text-[12px] leading-snug text-[#526a7a]"
                   >
-                    2–20 letters, numbers, hyphens, or underscores.
+                    Auto-generated from school name.
                   </p>
                   <FieldError
                     id="school-code-error"
@@ -529,40 +536,16 @@ export function SuperAdminSchoolForm({
         />
       </div>
 
-      {pendingNavHref !== null ? (
-        <AlertDialog
-          open
-          onOpenChange={(open) => {
-            if (!open) {
-              setPendingNavHref(null);
-            }
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-              <AlertDialogDescription>
-                You have unsaved school details. If you leave this page now,
-                your entered information will be lost.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel className="gap-1.5">
-                <Pencil className="size-3.5" aria-hidden="true" />
-                <span>Keep editing</span>
-              </AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                onClick={handleConfirmDiscard}
-                className="gap-1.5"
-              >
-                <Trash2 className="size-3.5" aria-hidden="true" />
-                <span>Discard changes</span>
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      ) : null}
+      <ConfirmationDialog
+        open={pendingNavHref !== null}
+        onOpenChange={(open) => !open && setPendingNavHref(null)}
+        title="Discard unsaved changes?"
+        description="You have unsaved school details. If you leave this page now, your entered information will be lost."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        variant="destructive"
+        onConfirm={handleConfirmDiscard}
+      />
     </>
   );
 }

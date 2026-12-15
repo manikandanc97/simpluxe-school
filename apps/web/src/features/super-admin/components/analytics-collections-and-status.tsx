@@ -2,15 +2,23 @@
 
 import { CreditCard } from "lucide-react";
 import type { AnalyticsDataResponse } from "../lib/super-admin-api";
+import { getBillingMetricDisplay } from "../lib/billing-display";
 
 interface AnalyticsCollectionsAndStatusProps {
   statusDistribution: AnalyticsDataResponse["summary"]["statusDistribution"];
+  eligibleStudents: number;
 }
 
 export function AnalyticsCollectionsAndStatus({
   statusDistribution,
+  eligibleStudents,
 }: AnalyticsCollectionsAndStatusProps) {
   const hasSchools = statusDistribution.total > 0;
+  const collectionsDisplay = getBillingMetricDisplay({
+    metric: "collected",
+    totalSchools: statusDistribution.total,
+    totalEligibleStudents: eligibleStudents,
+  });
   const activePercent = hasSchools
     ? (statusDistribution.active / statusDistribution.total) * 100
     : 0;
@@ -32,21 +40,20 @@ export function AnalyticsCollectionsAndStatus({
             Payment collections
           </h2>
           <p className="text-[13px] leading-tight text-[#526a7a]">
-            Monthly collected revenue vs. billed estimates
+            Billing metric availability
           </p>
         </div>
 
-        <div className="my-auto flex flex-col items-center justify-center gap-2.5 py-8 text-center">
-          <div className="flex size-10 items-center justify-center rounded-full bg-[#f4f7fb] text-[#526a7a]">
-            <CreditCard className="size-5" strokeWidth={1.75} />
+        <div className="my-auto flex items-center gap-3 rounded-[10px] border border-[#edf2f6] bg-[#f9fbfc] px-4 py-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-[9px] bg-[#edf4f8] text-[#526a7a]">
+            <CreditCard className="size-[18px]" strokeWidth={1.75} />
           </div>
-          <div className="space-y-1">
-            <p className="text-[14px] font-semibold text-[#102c40]">
-              Payment collection tracking unavailable
+          <div className="space-y-0.5">
+            <p className="text-[20px] leading-none font-semibold text-[#102c40] tabular-nums">
+              {collectionsDisplay.value}
             </p>
-            <p className="max-w-sm text-[13px] text-[#526a7a]">
-              Invoicing and payment ledger APIs are not implemented yet. No
-              collected revenue data is recorded.
+            <p className="text-[12px] text-[#526a7a]">
+              Billing and invoicing are not enabled
             </p>
           </div>
         </div>

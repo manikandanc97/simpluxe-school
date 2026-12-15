@@ -75,7 +75,8 @@ export function SuperAdminSubscriptions({
             Subscriptions
           </h1>
           <p className="text-[15px] leading-snug text-[#526a7a]">
-            Monitor annual school plan estimates based on active enrollment.
+            Monitor parent-paid annual subscription estimates based on active
+            enrollment.
           </p>
         </div>
 
@@ -98,12 +99,13 @@ export function SuperAdminSubscriptions({
             Subscriptions
           </h1>
           <p className="text-[15px] leading-snug text-[#526a7a]">
-            Monitor annual school plan estimates based on active enrollment.
+            Monitor parent-paid annual subscription estimates based on active
+            enrollment.
           </p>
         </div>
 
         <div
-          aria-label="Pricing plan summary"
+          aria-label="Subscription pricing summary"
           className="flex items-center gap-3 self-start rounded-[12px] border border-[#dce9f1] bg-[#f2f8fc] px-4 py-2.5 shadow-[0px_2px_6px_0px_rgba(15,43,64,0.03)] sm:self-auto"
         >
           <div
@@ -114,7 +116,7 @@ export function SuperAdminSubscriptions({
           </div>
           <div>
             <p className="text-[11px] font-semibold tracking-[0.03em] text-[#526a7a] uppercase">
-              Pricing plan
+              Parent subscription
             </p>
             <p className="text-[14px] font-semibold text-[#102c40] tabular-nums">
               ₹{data.ratePerStudentInr ?? ANNUAL_PRICE_PER_STUDENT_INR} per
@@ -130,10 +132,10 @@ export function SuperAdminSubscriptions({
           aria-hidden="true"
         />
         <span>
-          Billing, invoicing, and payment collection are not implemented yet.
-          Plan values shown below are estimates calculated from actual eligible
-          student counts (₹{data.ratePerStudentInr} / student / year), not
-          collected revenue.
+          Subscription values are estimates from eligible students at ₹
+          {data.ratePerStudentInr} per student per year. Parents will pay
+          Simpluxe directly when billing is enabled; no amount is treated as
+          collected revenue yet.
         </span>
       </div>
 

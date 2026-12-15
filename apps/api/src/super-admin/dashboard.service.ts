@@ -15,7 +15,10 @@ import type { TenantContext } from '../tenant/tenant.types.js';
 const RATE_PER_STUDENT_INR = 200;
 const KOLKATA_TIMEZONE = 'Asia/Kolkata';
 
+export type OverviewRange = '3m' | '6m' | '12m' | 'all';
+
 export interface OverviewDataResponse {
+  range: OverviewRange;
   metrics: {
     totalSchools: number;
     activeSchools: number;
@@ -191,6 +194,49 @@ function buildRecentMonthBuckets(monthsCount: number, now = new Date()): Array<{
   return buckets;
 }
 
+function buildMonthBucketsFromStartKey(
+  startKey: string,
+  now = new Date(),
+): Array<{
+  key: string;
+  label: string;
+  isCurrent: boolean;
+}> {
+  const currentKey = formatKolkataYearMonth(now);
+  const [startYearStr, startMonthStr] = startKey.split('-');
+  const [currYearStr, currMonthStr] = currentKey.split('-');
+  const startTotalMonths =
+    Number(startYearStr) * 12 + (Number(startMonthStr) - 1);
+  const currTotalMonths = Number(currYearStr) * 12 + (Number(currMonthStr) - 1);
+
+  if (currTotalMonths < startTotalMonths) {
+    return buildRecentMonthBuckets(1, now);
+  }
+
+  const totalCount = currTotalMonths - startTotalMonths + 1;
+  const includeYear = totalCount > 12;
+  const buckets: Array<{ key: string; label: string; isCurrent: boolean }> = [];
+
+  for (let m = startTotalMonths; m <= currTotalMonths; m += 1) {
+    const year = Math.floor(m / 12);
+    const monthIndex = m % 12;
+    const d = new Date(Date.UTC(year, monthIndex, 15));
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const label = new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      ...(includeYear ? { year: '2-digit' } : {}),
+      timeZone: 'UTC',
+    }).format(d);
+    buckets.push({
+      key,
+      label,
+      isCurrent: key === currentKey,
+    });
+  }
+
+  return buckets;
+}
+
 @Injectable()
 export class SuperAdminDashboardService {
   constructor(
@@ -204,13 +250,23 @@ export class SuperAdminDashboardService {
     }
   }
 
-  async getOverview(tenant: TenantContext): Promise<OverviewDataResponse> {
+  async getOverview(
+    tenant: TenantContext,
+    range: OverviewRange = '6m',
+  ): Promise<OverviewDataResponse> {
     this.assertSuperAdmin(tenant);
 
     return this.tenantContextService.runInContext(tenant, async (tx) => {
-      const buckets = buildRecentMonthBuckets(6);
-      const oldestStart = new Date(`${buckets[0].key}-01T00:00:00.000Z`);
-      oldestStart.setUTCDate(oldestStart.getUTCDate() - 1);
+      const isAllTime = range === 'all';
+      const monthsCount = range === '3m' ? 3 : range === '12m' ? 12 : 6;
+      const defaultBuckets = buildRecentMonthBuckets(monthsCount);
+      const oldestStart = isAllTime
+        ? undefined
+        : (() => {
+            const d = new Date(`${defaultBuckets[0].key}-01T00:00:00.000Z`);
+            d.setUTCDate(d.getUTCDate() - 1);
+            return d;
+          })();
 
       const [
         totalSchools,
@@ -230,7 +286,7 @@ export class SuperAdminDashboardService {
           },
         }),
         tx.school.findMany({
-          where: { createdAt: { gte: oldestStart } },
+          ...(oldestStart ? { where: { createdAt: { gte: oldestStart } } } : {}),
           select: { createdAt: true },
         }),
         tx.school.findMany({
@@ -253,12 +309,22 @@ export class SuperAdminDashboardService {
       ]);
 
       const countsByMonth = new Map<string, number>();
+      let earliestKey: string | null = null;
       for (const row of recentCreatedDates) {
         const key = formatKolkataYearMonth(row.createdAt);
         countsByMonth.set(key, (countsByMonth.get(key) ?? 0) + 1);
+        if (!earliestKey || key < earliestKey) {
+          earliestKey = key;
+        }
       }
 
+      const buckets =
+        isAllTime && earliestKey
+          ? buildMonthBucketsFromStartKey(earliestKey)
+          : defaultBuckets;
+
       return {
+        range,
         metrics: {
           totalSchools,
           activeSchools,
@@ -315,7 +381,9 @@ export class SuperAdminDashboardService {
             },
             _count: {
               select: {
-                students: true,
+                students: {
+                  where: { status: StudentStatus.ACTIVE },
+                },
               },
             },
           },

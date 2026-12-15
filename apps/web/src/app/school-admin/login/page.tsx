@@ -1,5 +1,5 @@
-import { SchoolAdminLoginForm } from "@/features/auth/components/school-admin-login-form";
+import { redirect } from "next/navigation";
 
 export default function SchoolAdminLoginPage() {
-  return <SchoolAdminLoginForm />;
+  redirect("/");
 }

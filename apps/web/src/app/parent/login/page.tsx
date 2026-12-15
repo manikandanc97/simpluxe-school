@@ -1,5 +1,5 @@
-import { PortalLoginPlaceholder } from "@/features/auth/components/portal-login-placeholder";
+import { redirect } from "next/navigation";
 
 export default function ParentLoginPage() {
-  return <PortalLoginPlaceholder portalId="parent" />;
+  redirect("/");
 }

@@ -22,4 +22,30 @@ describe('SupabaseClientsService', () => {
     expect(publicClient.auth).toBeDefined();
     expect(adminClient.auth).toBeDefined();
   });
+
+  it('persists the PKCE code verifier into the provided isolated storage', async () => {
+    const service = new SupabaseClientsService(config);
+    const store = new Map<string, string>();
+    const pkceClient = service.createIsolatedPkceClient({
+      getItem: (key) => store.get(key) ?? null,
+      setItem: (key, value) => {
+        store.set(key, value);
+      },
+      removeItem: (key) => {
+        store.delete(key);
+      },
+    });
+
+    const { data, error } = await pkceClient.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: 'http://localhost:3000/api/auth/oauth/google/callback',
+        skipBrowserRedirect: true,
+      },
+    });
+
+    expect(error).toBeNull();
+    expect(data?.url).toContain('code_challenge=');
+    expect(store.size).toBeGreaterThan(0);
+  });
 });

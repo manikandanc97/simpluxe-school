@@ -74,7 +74,7 @@ export function OverviewMetricCards({ metrics }: OverviewMetricCardsProps) {
     },
     {
       id: "annual-plan-value",
-      label: "Estimated annual plan",
+      label: "Estimated subscriptions",
       value: formattedPlanValue,
       subtitle: `Estimate · ₹${metrics.ratePerStudentInr} / eligible student`,
       icon: Users,
@@ -96,7 +96,7 @@ export function OverviewMetricCards({ metrics }: OverviewMetricCardsProps) {
             key={card.id}
             className={cn(
               "flex h-[142px] flex-col justify-between rounded-[14px] border p-[17px] shadow-[0px_3px_10px_0px_rgba(15,43,64,0.05)]",
-              tone.card
+              tone.card,
             )}
           >
             <div className="flex items-start justify-between gap-3">
@@ -107,7 +107,7 @@ export function OverviewMetricCards({ metrics }: OverviewMetricCardsProps) {
                 aria-hidden="true"
                 className={cn(
                   "flex size-[34px] shrink-0 items-center justify-center rounded-[10px]",
-                  tone.iconTile
+                  tone.iconTile,
                 )}
               >
                 <Icon className="size-[19px]" strokeWidth={1.85} />
@@ -117,7 +117,7 @@ export function OverviewMetricCards({ metrics }: OverviewMetricCardsProps) {
             <p
               className={cn(
                 "text-[29px] leading-none font-bold tracking-tight tabular-nums",
-                tone.value
+                tone.value,
               )}
             >
               {card.value}

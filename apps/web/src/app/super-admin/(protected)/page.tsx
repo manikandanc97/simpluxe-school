@@ -7,7 +7,7 @@ import { requireSuperAdminSession } from "@/lib/auth/server-session";
 async function AuthenticatedSuperAdminPortal() {
   await requireSuperAdminSession();
   const result = await fetchBackendForServerComponent<OverviewDataResponse>(
-    "/super-admin/overview",
+    "/super-admin/overview?range=6m",
   );
 
   return (

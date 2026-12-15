@@ -12,7 +12,6 @@ import {
   Plus,
   Search,
   Users,
-  Wallet,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -62,12 +61,6 @@ const kpiMetrics = [
     value: "42",
     change: "Grades 1 through 12",
     icon: BookOpen,
-  },
-  {
-    label: "Term Fee Collection",
-    value: "88.5%",
-    change: "Sample billing cycle",
-    icon: Wallet,
   },
 ];
 
@@ -205,7 +198,8 @@ export function DashboardPreview() {
                 <div>
                   <CardTitle>Recent Campus Activity</CardTitle>
                   <CardDescription>
-                    Sample records validating table density and semantic status tokens.
+                    Sample records validating table density and semantic status
+                    tokens.
                   </CardDescription>
                 </div>
                 <Button variant="ghost" size="sm" className="text-xs">
@@ -217,8 +211,12 @@ export function DashboardPreview() {
                   <TableHeader>
                     <TableRow>
                       <TableHead className="pl-4">Item</TableHead>
-                      <TableHead className="hidden sm:table-cell">Category</TableHead>
-                      <TableHead className="hidden 2xl:table-cell">Owner</TableHead>
+                      <TableHead className="hidden sm:table-cell">
+                        Category
+                      </TableHead>
+                      <TableHead className="hidden 2xl:table-cell">
+                        Owner
+                      </TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="pr-4 text-right">Updated</TableHead>
                     </TableRow>
@@ -305,7 +303,9 @@ export function DashboardPreview() {
               <Card>
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-sm">Term Attendance Goal</CardTitle>
+                    <CardTitle className="text-sm">
+                      Term Attendance Goal
+                    </CardTitle>
                     <span className="text-xs font-semibold text-primary">
                       95.4%
                     </span>
@@ -334,11 +334,16 @@ export function DashboardPreview() {
               <CardHeader>
                 <CardTitle>Form Validation &amp; Focus States</CardTitle>
                 <CardDescription>
-                  Submit with an empty Academic Year Code to verify accessible error styling.
+                  Submit with an empty Academic Year Code to verify accessible
+                  error styling.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <form onSubmit={handleValidateForm} className="space-y-4" noValidate>
+                <form
+                  onSubmit={handleValidateForm}
+                  className="space-y-4"
+                  noValidate
+                >
                   <FormField
                     id="school-name"
                     label="Institution Name"
@@ -386,7 +391,8 @@ export function DashboardPreview() {
                   <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
                     --ring
                   </code>{" "}
-                  token (<code className="font-mono text-xs">#0ea5e9</code>) for keyboard focus visibility.
+                  token (<code className="font-mono text-xs">#0ea5e9</code>) for
+                  keyboard focus visibility.
                 </AlertDescription>
               </Alert>
 
@@ -395,7 +401,8 @@ export function DashboardPreview() {
                   <CheckCircle2 className="text-success" />
                   <AlertTitle>Validation Passed</AlertTitle>
                   <AlertDescription>
-                    Sample configuration for {schoolName} ({academicCode}) is valid.
+                    Sample configuration for {schoolName} ({academicCode}) is
+                    valid.
                   </AlertDescription>
                 </Alert>
               ) : null}

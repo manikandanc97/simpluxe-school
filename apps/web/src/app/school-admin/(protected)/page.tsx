@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { SchoolAdminWorkspace } from "@/features/school-admin/components/school-admin-workspace";
 import { requireSchoolAdminSession } from "@/lib/auth/server-session";
 
@@ -6,7 +7,7 @@ function initials(name: string, email: string): string {
   return (parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : (parts[0] ?? email).slice(0, 2)).toUpperCase();
 }
 
-export default async function SchoolAdminPage() {
+async function AuthenticatedSchoolAdminPortal() {
   const session = await requireSchoolAdminSession();
   const rawUser = session.tenant.user;
   const name = typeof rawUser.fullName === "string" ? rawUser.fullName : "School Admin";
@@ -22,5 +23,13 @@ export default async function SchoolAdminPage() {
         code: typeof membership?.schoolCode === "string" ? membership.schoolCode : "—",
       }}
     />
+  );
+}
+
+export default function SchoolAdminPage() {
+  return (
+    <Suspense fallback={null}>
+      <AuthenticatedSchoolAdminPortal />
+    </Suspense>
   );
 }

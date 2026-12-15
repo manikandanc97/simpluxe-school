@@ -1,6 +1,10 @@
 import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { MembershipRole, SchoolStatus } from '../../generated/prisma/enums.js';
+import {
+  MembershipRole,
+  SchoolStatus,
+  StudentStatus,
+} from '../../generated/prisma/enums.js';
 import {
   createTestEncryptionService,
   mockEncryptedSchoolFields,
@@ -119,6 +123,37 @@ describe('SuperAdminDashboardService', () => {
     expect(overview.recentSchools[0].studentCount).toBe(50);
   });
 
+  it('supports 3m and 12m ranges in getOverview', async () => {
+    const now = new Date();
+    const createMockTx = () => ({
+      school: {
+        count: vi.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(1),
+        findMany: vi
+          .fn()
+          .mockResolvedValueOnce([{ createdAt: now }])
+          .mockResolvedValueOnce([]),
+      },
+      student: {
+        count: vi.fn().mockResolvedValueOnce(10).mockResolvedValueOnce(10),
+      },
+    });
+
+    const service3m = createServiceWithTx(createMockTx());
+    const overview3m = await service3m.getOverview(SUPER_ADMIN_TENANT, '3m');
+    expect(overview3m.range).toBe('3m');
+    expect(overview3m.onboardingByMonth).toHaveLength(3);
+
+    const service12m = createServiceWithTx(createMockTx());
+    const overview12m = await service12m.getOverview(SUPER_ADMIN_TENANT, '12m');
+    expect(overview12m.range).toBe('12m');
+    expect(overview12m.onboardingByMonth).toHaveLength(12);
+
+    const serviceAll = createServiceWithTx(createMockTx());
+    const overviewAll = await serviceAll.getOverview(SUPER_ADMIN_TENANT, 'all');
+    expect(overviewAll.range).toBe('all');
+    expect(overviewAll.onboardingByMonth.length).toBeGreaterThanOrEqual(1);
+  });
+
   it('computes subscriptions estimated plan value from active schools and marks billingAvailable=false', async () => {
     const tx = {
       school: {
@@ -163,6 +198,52 @@ describe('SuperAdminDashboardService', () => {
       totalEligibleStudents: 10,
     });
     expect(result.items[1].estimatedAnnualPlanInr).toBe(0);
+    expect(tx.school.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          _count: {
+            select: {
+              students: { where: { status: StudentStatus.ACTIVE } },
+            },
+          },
+        }),
+      }),
+    );
+  });
+
+  it('preserves genuine zero subscription metrics for an empty database', async () => {
+    const tx = {
+      school: { findMany: vi.fn().mockResolvedValue([]) },
+      academicYear: { findMany: vi.fn().mockResolvedValue([]) },
+    };
+
+    const service = createServiceWithTx(tx);
+    const result = await service.getSubscriptions(SUPER_ADMIN_TENANT);
+
+    expect(result).toMatchObject({
+      billingAvailable: false,
+      academicYears: [],
+      summary: {
+        estimatedAnnualPlanValueInr: 0,
+        activeSchoolsCount: 0,
+        totalSchoolsCount: 0,
+        totalEligibleStudents: 0,
+      },
+      items: [],
+    });
+  });
+
+  it('propagates subscription data-source errors instead of returning zero metrics', async () => {
+    const tx = {
+      school: { findMany: vi.fn().mockRejectedValue(new Error('DB offline')) },
+      academicYear: { findMany: vi.fn().mockResolvedValue([]) },
+    };
+
+    const service = createServiceWithTx(tx);
+
+    await expect(service.getSubscriptions(SUPER_ADMIN_TENANT)).rejects.toThrow(
+      'DB offline',
+    );
   });
 
   it('returns real users and memberships for access-roles with mutationsAvailable=false', async () => {

@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   GraduationCap,
   Layers,
-  Loader2,
   MapPin,
   PauseCircle,
   Pencil,
@@ -19,7 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
-import { toast } from "sonner";
+import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import {
   formatSchoolDateLabel,
@@ -89,35 +88,33 @@ export function SuperAdminSchoolDetails({
     id: string;
     status: SchoolStatus;
   } | null>(null);
-  const [isUpdatingStatus, setIsUpdatingStatus] = React.useState(false);
+  const [pendingStatus, setPendingStatus] = React.useState<SchoolStatus | null>(null);
 
   const currentStatus =
     statusOverride?.id === school.id ? statusOverride.status : school.status;
   const statusStyle = SCHOOL_STATUS_BADGE_MAP[currentStatus];
 
   async function handleStatusChange(nextStatus: SchoolStatus) {
-    if (isUpdatingStatus || nextStatus === currentStatus) {
+    if (nextStatus === currentStatus) {
       return;
     }
 
-    setIsUpdatingStatus(true);
     try {
       const updated = await updateSchoolStatusRequest(school.id, nextStatus);
       setStatusOverride({ id: school.id, status: updated.status });
-      toast.success(
-        updated.status === "ACTIVE"
-          ? `${school.name} activated`
-          : `${school.name} set to ${SCHOOL_STATUS_BADGE_MAP[updated.status].label.toLowerCase()}`,
-      );
       router.refresh();
+      return {
+        toast: {
+          title:
+            updated.status === "ACTIVE"
+              ? `${school.name} activated`
+              : `${school.name} set to ${SCHOOL_STATUS_BADGE_MAP[updated.status].label.toLowerCase()}`,
+        },
+      };
     } catch (err) {
-      const message =
-        err instanceof SchoolsApiError
-          ? err.message
-          : "Unable to update school status.";
-      toast.error("Status update failed", { description: message });
-    } finally {
-      setIsUpdatingStatus(false);
+      throw err instanceof SchoolsApiError
+        ? err
+        : new Error("Unable to update school status.");
     }
   }
 
@@ -153,6 +150,7 @@ export function SuperAdminSchoolDetails({
   ];
 
   return (
+    <>
     <div className="space-y-6">
       <div className="space-y-3">
         <Link
@@ -437,15 +435,10 @@ export function SuperAdminSchoolDetails({
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={isUpdatingStatus}
-                      onClick={() => void handleStatusChange("SUSPENDED")}
+                      onClick={() => setPendingStatus("SUSPENDED")}
                       className="h-8 gap-1.5 rounded-[8px] border-amber-200 bg-white px-3 text-[12px] font-semibold text-amber-700 shadow-none hover:bg-amber-50 hover:text-amber-800"
                     >
-                      {isUpdatingStatus ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <PauseCircle className="size-3.5" />
-                      )}
+                      <PauseCircle className="size-3.5" />
                       <span>Set inactive</span>
                     </Button>
                   ) : (
@@ -453,15 +446,10 @@ export function SuperAdminSchoolDetails({
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={isUpdatingStatus}
-                      onClick={() => void handleStatusChange("ACTIVE")}
+                      onClick={() => setPendingStatus("ACTIVE")}
                       className="h-8 gap-1.5 rounded-[8px] border-[#cde6d8] bg-white px-3 text-[12px] font-semibold text-[#187653] shadow-none hover:bg-[#e8f5ef] hover:text-[#187653]"
                     >
-                      {isUpdatingStatus ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <CheckCircle2 className="size-3.5" />
-                      )}
+                      <CheckCircle2 className="size-3.5" />
                       <span>Set active</span>
                     </Button>
                   )}
@@ -499,5 +487,21 @@ export function SuperAdminSchoolDetails({
         </div>
       </div>
     </div>
+    <ConfirmationDialog
+      open={pendingStatus !== null}
+      onOpenChange={(open) => !open && setPendingStatus(null)}
+      title={pendingStatus === "ACTIVE" ? `Reactivate ${school.name}?` : `Suspend ${school.name}?`}
+      description={
+        pendingStatus === "ACTIVE"
+          ? "This restores access to the school workspace for authorized users."
+          : "Authorized school users will be unable to access this workspace until it is reactivated."
+      }
+      confirmLabel={pendingStatus === "ACTIVE" ? "Reactivate school" : "Suspend school"}
+      loadingLabel={pendingStatus === "ACTIVE" ? "Reactivating..." : "Suspending..."}
+      variant={pendingStatus === "ACTIVE" ? "positive" : "warning"}
+      onConfirm={() => pendingStatus ? handleStatusChange(pendingStatus) : undefined}
+      errorToastTitle="Status update failed"
+    />
+    </>
   );
 }

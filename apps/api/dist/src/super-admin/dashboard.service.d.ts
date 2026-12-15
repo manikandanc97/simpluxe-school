@@ -2,7 +2,9 @@ import { SchoolStatus } from '../../generated/prisma/enums.js';
 import { EncryptionService } from '../crypto/encryption.service.js';
 import { TenantContextService } from '../tenant/tenant-context.service.js';
 import type { TenantContext } from '../tenant/tenant.types.js';
+export type OverviewRange = '3m' | '6m' | '12m' | 'all';
 export interface OverviewDataResponse {
+    range: OverviewRange;
     metrics: {
         totalSchools: number;
         activeSchools: number;
@@ -134,7 +136,7 @@ export declare class SuperAdminDashboardService {
     private readonly encryptionService;
     constructor(tenantContextService: TenantContextService, encryptionService: EncryptionService);
     private assertSuperAdmin;
-    getOverview(tenant: TenantContext): Promise<OverviewDataResponse>;
+    getOverview(tenant: TenantContext, range?: OverviewRange): Promise<OverviewDataResponse>;
     getSubscriptions(tenant: TenantContext): Promise<SubscriptionsDataResponse>;
     getAnalytics(tenant: TenantContext, range: AnalyticsRange): Promise<AnalyticsDataResponse>;
     getAccessRoles(tenant: TenantContext): Promise<AccessRolesDataResponse>;

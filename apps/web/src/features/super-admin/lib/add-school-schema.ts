@@ -42,6 +42,28 @@ export const schoolProfileSchema = z.object({
 
 export type SchoolProfileFormValues = z.infer<typeof schoolProfileSchema>;
 
+export function generateSchoolCode(schoolName: string): string {
+  const words = schoolName
+    .trim()
+    .replace(/[^A-Za-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (words.length === 0) {
+    return "";
+  }
+
+  if (words.length === 1) {
+    return words[0].toUpperCase().slice(0, 10);
+  }
+
+  return words
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 10);
+}
+
 /** Backwards-compatible aliases for existing imports */
 export const addSchoolSchema = schoolProfileSchema;
 export type AddSchoolFormValues = SchoolProfileFormValues;

@@ -4,16 +4,17 @@ import {
   BookOpen,
   Building2,
   Calendar,
+  CalendarRange,
   CheckSquare,
   CreditCard,
   FileText,
   GraduationCap,
+  Layers,
   LayoutDashboard,
   MessageSquare,
   Settings,
   ShieldCheck,
   Users,
-  Wallet,
 } from "lucide-react";
 
 export type PortalId = "super-admin" | "school-admin" | "teacher" | "parent";
@@ -69,16 +70,37 @@ export const portalConfigs: Record<PortalId, PortalConfig> = {
         label: "Platform",
         items: [
           { title: "Overview", href: "/super-admin", icon: LayoutDashboard },
-          { title: "Schools", href: "/super-admin#schools", icon: Building2, badge: "12" },
-          { title: "Subscriptions", href: "/super-admin#billing", icon: CreditCard },
-          { title: "Analytics", href: "/super-admin#analytics", icon: BarChart3 },
+          {
+            title: "Schools",
+            href: "/super-admin#schools",
+            icon: Building2,
+            badge: "12",
+          },
+          {
+            title: "Subscriptions",
+            href: "/super-admin/subscriptions",
+            icon: CreditCard,
+          },
+          {
+            title: "Analytics",
+            href: "/super-admin#analytics",
+            icon: BarChart3,
+          },
         ],
       },
       {
         label: "Governance",
         items: [
-          { title: "Access & Roles", href: "/super-admin/access-roles", icon: ShieldCheck },
-          { title: "System Settings", href: "/super-admin/settings", icon: Settings },
+          {
+            title: "Access & Roles",
+            href: "/super-admin/access-roles",
+            icon: ShieldCheck,
+          },
+          {
+            title: "System Settings",
+            href: "/super-admin/settings",
+            icon: Settings,
+          },
         ],
       },
     ],
@@ -87,7 +109,7 @@ export const portalConfigs: Record<PortalId, PortalConfig> = {
     id: "school-admin",
     label: "School Admin",
     shortLabel: "Administration",
-    description: "Campus operations, admissions, attendance, and fees.",
+    description: "Campus operations, academics, attendance, and management.",
     basePath: "/school-admin",
     loginPath: "/school-admin/login",
     icon: Building2,
@@ -99,20 +121,60 @@ export const portalConfigs: Record<PortalId, PortalConfig> = {
     },
     navGroups: [
       {
-        label: "Operations",
+        label: "Overview",
         items: [
           { title: "Dashboard", href: "/school-admin", icon: LayoutDashboard },
-          { title: "Students", href: "/school-admin#students", icon: GraduationCap },
-          { title: "Staff & Teachers", href: "/school-admin#staff", icon: Users },
-          { title: "Classes & Timetable", href: "/school-admin#classes", icon: Calendar },
         ],
       },
       {
-        label: "Finance & Records",
+        label: "Academics",
         items: [
-          { title: "Fee Collection", href: "/school-admin#fees", icon: Wallet },
+          {
+            title: "Academic Years",
+            href: "/school-admin/academic-years",
+            icon: CalendarRange,
+          },
+          {
+            title: "Classes & Sections",
+            href: "/school-admin/classes",
+            icon: Layers,
+          },
+          {
+            title: "Teachers",
+            href: "/school-admin/teachers",
+            icon: Users,
+          },
+          {
+            title: "Classes & Timetable",
+            href: "/school-admin#classes",
+            icon: Calendar,
+          },
+        ],
+      },
+      {
+        label: "Daily Operations",
+        items: [
+          {
+            title: "Students",
+            href: "/school-admin#students",
+            icon: GraduationCap,
+          },
+        ],
+      },
+      {
+        label: "Management",
+        items: [
+          {
+            title: "Staff & Teachers",
+            href: "/school-admin#staff",
+            icon: Users,
+          },
           { title: "Reports", href: "/school-admin#reports", icon: FileText },
-          { title: "School Settings", href: "/school-admin#settings", icon: Settings },
+          {
+            title: "School Settings",
+            href: "/school-admin#settings",
+            icon: Settings,
+          },
         ],
       },
     ],
@@ -137,14 +199,27 @@ export const portalConfigs: Record<PortalId, PortalConfig> = {
         items: [
           { title: "Overview", href: "/teacher", icon: LayoutDashboard },
           { title: "My Classes", href: "/teacher#classes", icon: BookOpen },
-          { title: "Attendance", href: "/teacher#attendance", icon: CheckSquare },
-          { title: "Assessments", href: "/teacher#assessments", icon: FileText },
+          {
+            title: "Attendance",
+            href: "/teacher#attendance",
+            icon: CheckSquare,
+          },
+          {
+            title: "Assessments",
+            href: "/teacher#assessments",
+            icon: FileText,
+          },
         ],
       },
       {
         label: "Communication",
         items: [
-          { title: "Parent Messages", href: "/teacher#messages", icon: MessageSquare, badge: "3" },
+          {
+            title: "Parent Messages",
+            href: "/teacher#messages",
+            icon: MessageSquare,
+            badge: "3",
+          },
           { title: "Schedule", href: "/teacher#schedule", icon: Calendar },
         ],
       },
@@ -154,7 +229,7 @@ export const portalConfigs: Record<PortalId, PortalConfig> = {
     id: "parent",
     label: "Parent",
     shortLabel: "Family",
-    description: "Student progress, attendance updates, fees, and notices.",
+    description: "Student progress, attendance updates, and school notices.",
     basePath: "/parent",
     loginPath: "/parent/login",
     icon: Users,
@@ -169,16 +244,23 @@ export const portalConfigs: Record<PortalId, PortalConfig> = {
         label: "Student",
         items: [
           { title: "Overview", href: "/parent", icon: LayoutDashboard },
-          { title: "Attendance", href: "/parent#attendance", icon: CheckSquare },
+          {
+            title: "Attendance",
+            href: "/parent#attendance",
+            icon: CheckSquare,
+          },
           { title: "Timetable", href: "/parent#timetable", icon: Calendar },
           { title: "Report Cards", href: "/parent#reports", icon: FileText },
         ],
       },
       {
-        label: "Billing & Notices",
+        label: "Communication",
         items: [
-          { title: "Fee Payments", href: "/parent#fees", icon: Wallet },
-          { title: "School Notices", href: "/parent#notices", icon: MessageSquare },
+          {
+            title: "School Notices",
+            href: "/parent#notices",
+            icon: MessageSquare,
+          },
         ],
       },
     ],

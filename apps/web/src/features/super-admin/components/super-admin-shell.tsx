@@ -14,7 +14,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
-import { toast } from "sonner";
+import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -300,10 +301,11 @@ const SuperAdminSidebarAccountMenu = React.memo(
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
                   aria-label="Account menu"
-                  className="flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left transition-colors hover:bg-[#f4f7fb] focus-visible:ring-2 focus-visible:ring-[#086b98]/40 focus-visible:outline-none"
+                  className="flex h-auto w-full items-center justify-start gap-3 rounded-[8px] px-3 py-2.5 text-left transition-colors hover:bg-[#f4f7fb] focus-visible:ring-2 focus-visible:ring-[#086b98]/40"
                 />
               }
             >
@@ -359,10 +361,11 @@ const SuperAdminHeaderAccountMenu = React.memo(
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <button
+            <Button
               type="button"
+              variant="ghost"
               aria-label="Platform account menu"
-              className="flex flex-col items-end rounded-[8px] px-2.5 py-1.5 text-right transition-colors hover:bg-[#f4f7fb] focus-visible:ring-2 focus-visible:ring-[#086b98]/40 focus-visible:outline-none"
+              className="flex h-auto flex-col items-end gap-0 rounded-[8px] px-2.5 py-1.5 text-right transition-colors hover:bg-[#f4f7fb] focus-visible:ring-2 focus-visible:ring-[#086b98]/40"
             />
           }
         >
@@ -414,6 +417,7 @@ export const SuperAdminShell = React.memo(function SuperAdminShell({
 }: SuperAdminShellProps) {
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = React.useState(false);
+  const [signOutDialogOpen, setSignOutDialogOpen] = React.useState(false);
   const guardRef = React.useRef<NavGuardHandler | null>(null);
 
   const navGuardValue = React.useMemo<SuperAdminNavGuardContextValue>(
@@ -465,24 +469,24 @@ export const SuperAdminShell = React.memo(function SuperAdminShell({
           : undefined,
       });
 
-      if (logoutRes.ok) {
-        toast.success("Signed out successfully");
-      } else {
-        toast.error("Sign out failed", {
-          description: "Session cleared locally.",
-        });
+      if (!logoutRes.ok) {
+        throw new Error("Your session could not be ended. Please try again.");
       }
-    } catch {
-      toast.error("Sign out encountered an issue");
-    } finally {
+
       router.replace(logoutRedirectTo);
+      return { toast: { title: "Signed out successfully" } };
+    } catch (error) {
+      throw error instanceof Error
+        ? error
+        : new Error("Your session could not be ended. Please try again.");
+    } finally {
       setIsSigningOut(false);
     }
   }, [isSigningOut, logoutRedirectTo, router]);
 
   const handleSignOutClick = React.useCallback(() => {
-    void handleSignOut();
-  }, [handleSignOut]);
+    setSignOutDialogOpen(true);
+  }, []);
 
   return (
     <SuperAdminNavGuardContext.Provider value={navGuardValue}>
@@ -546,6 +550,17 @@ export const SuperAdminShell = React.memo(function SuperAdminShell({
             </div>
           </main>
         </SidebarInset>
+        <ConfirmationDialog
+          open={signOutDialogOpen}
+          onOpenChange={setSignOutDialogOpen}
+          title="Sign out of Simpluxe?"
+          description="You will need to sign in again to access the platform administration workspace."
+          confirmLabel="Sign out"
+          loadingLabel="Signing out..."
+          variant="brand"
+          onConfirm={handleSignOut}
+          errorToastTitle="Sign out failed"
+        />
       </SidebarProvider>
     </SuperAdminNavGuardContext.Provider>
   );

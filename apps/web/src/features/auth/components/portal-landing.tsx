@@ -1,49 +1,13 @@
 "use client";
 
-import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useSearchParams } from "next/navigation";
 import { cn } from "cn";
-import {
-  AlertCircle,
-  ArrowRight,
-  BookOpen,
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  Mail,
-  School,
-  ShieldCheck,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
-import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { AlertCircle } from "lucide-react";
 import { SchoolIllustration } from "@/components/brand/school-illustration";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { brandConfig } from "@/config/brand";
-import { portalConfigs, type PortalId } from "@/config/navigation";
-import {
-  signInSuperAdmin,
-  superAdminLoginSchema,
-  type SuperAdminLoginValues,
-} from "@/features/auth/lib/super-admin-login";
-
-const PORTAL_TABS: ReadonlyArray<{
-  id: PortalId;
-  label: string;
-  icon: LucideIcon;
-}> = [
-  { id: "super-admin", label: "Super Admin", icon: ShieldCheck },
-  { id: "school-admin", label: "School Admin", icon: School },
-  { id: "teacher", label: "Teacher", icon: BookOpen },
-  { id: "parent", label: "Parent", icon: Users },
-];
+import { GoogleOAuthButton } from "./google-oauth-button";
 
 function LandingBrandWordmark({ compact = false }: { compact?: boolean }) {
   return (
@@ -76,42 +40,8 @@ function LandingBrandWordmark({ compact = false }: { compact?: boolean }) {
 }
 
 export function PortalLanding() {
-  const router = useRouter();
-  const [activePortal, setActivePortal] =
-    React.useState<PortalId>("super-admin");
-  const [showPassword, setShowPassword] = React.useState(false);
-  const [authError, setAuthError] = React.useState<string | null>(null);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<SuperAdminLoginValues>({
-    resolver: zodResolver(superAdminLoginSchema),
-    defaultValues: {
-      email: "",
-      password: "",
-    },
-  });
-
-  async function onSubmit(values: SuperAdminLoginValues) {
-    setAuthError(null);
-    const result = await signInSuperAdmin(values);
-
-    if (!result.ok) {
-      setAuthError(result.error);
-      toast.error("Sign in failed", { description: result.error });
-      return;
-    }
-
-    toast.success("Signed in successfully", {
-      description: "Redirecting to Super Admin portal...",
-    });
-    router.replace("/super-admin");
-    router.refresh();
-  }
-
-  const selectedPortal = portalConfigs[activePortal];
+  const searchParams = useSearchParams();
+  const oauthError = searchParams.get("oauthError");
 
   return (
     <div className="min-h-dvh bg-white text-[#102c40] lg:flex">
@@ -165,198 +95,35 @@ export function PortalLanding() {
           </div>
         </div>
 
-        {/* Centered Login Form */}
+        {/* Centered Google-First Login */}
         <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col justify-center py-6 lg:py-0">
           <div className="space-y-2">
             <h2 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-[#102c40] sm:text-[32px]">
               Welcome back
             </h2>
             <p className="text-[15px] font-normal leading-normal text-[#526a7a] sm:text-[16px]">
-              Choose your portal to sign in.
+              Sign in with your school-authorized Google account.
             </p>
           </div>
 
-          {/* Role Portal Tabs */}
-          <div
-            role="tablist"
-            aria-label="Portal selection"
-            className="mt-6 grid grid-cols-4 gap-1 rounded-[12px] bg-[#edf3f6] p-1"
-          >
-            {PORTAL_TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activePortal === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-controls={`portal-panel-${tab.id}`}
-                  id={`portal-tab-${tab.id}`}
-                  onClick={() => {
-                    setActivePortal(tab.id);
-                    setAuthError(null);
-                  }}
-                  className={cn(
-                    "flex h-[68px] cursor-pointer flex-col items-center justify-center gap-[5px] rounded-[9px] px-1 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#086b98]",
-                    isActive
-                      ? "bg-[#086b98] text-white"
-                      : "text-[#526a7a] hover:bg-white/60 hover:text-[#102c40]",
-                  )}
-                >
-                  <Icon className="size-[19px] shrink-0" aria-hidden="true" />
-                  <span className="text-[11px] font-bold leading-tight sm:text-[13px]">
-                    {tab.label}
-                  </span>
-                </button>
-              );
-            })}
+          <div className="mt-8 space-y-5">
+            {oauthError ? (
+              <Alert variant="destructive" role="alert">
+                <AlertCircle className="size-4" />
+                <AlertDescription>{oauthError}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            <GoogleOAuthButton
+              portalId="common"
+              className="h-[54px] rounded-[10px] border-[#cedce4] bg-white text-[15px] font-semibold text-[#102c40] shadow-xs transition-colors hover:border-[#086b98]/50 hover:bg-[#eaf4f9]/40 focus-visible:border-[#086b98] focus-visible:ring-3 focus-visible:ring-[#086b98]/20"
+            />
+
+            <p className="text-[13px] font-normal leading-relaxed text-[#526a7a]">
+              Access is restricted to pre-authorized School Admin, Teacher, and
+              Parent accounts. Need access? Contact your school administrator.
+            </p>
           </div>
-
-          {/* Active Portal Panel */}
-          {activePortal === "super-admin" ? (
-            <form
-              id="portal-panel-super-admin"
-              role="tabpanel"
-              aria-labelledby="portal-tab-super-admin"
-              onSubmit={handleSubmit(onSubmit)}
-              noValidate
-              className="mt-6 space-y-6"
-            >
-              {authError ? (
-                <Alert variant="destructive" role="alert">
-                  <AlertCircle className="size-4" />
-                  <AlertDescription>{authError}</AlertDescription>
-                </Alert>
-              ) : null}
-
-              <div className="space-y-[9px]">
-                <Label
-                  htmlFor="landing-email"
-                  className="text-[14px] font-bold leading-normal text-[#102c40]"
-                >
-                  Email address
-                </Label>
-                <div className="relative">
-                  <Mail
-                    className="pointer-events-none absolute top-1/2 left-[15px] size-[19px] -translate-y-1/2 text-[#526a7a]"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    id="landing-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="Enter your email address"
-                    disabled={isSubmitting}
-                    aria-invalid={Boolean(errors.email)}
-                    className="h-[54px] rounded-[10px] border-[#cedce4] bg-white pr-4 pl-[45px] text-[15px] text-[#102c40] placeholder:text-[#526a7a] focus-visible:border-[#086b98] focus-visible:ring-3 focus-visible:ring-[#086b98]/20 md:text-[15px]"
-                    {...register("email")}
-                  />
-                </div>
-                {errors.email ? (
-                  <p className="text-xs text-destructive">
-                    {errors.email.message}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-[9px]">
-                <Label
-                  htmlFor="landing-password"
-                  className="text-[14px] font-bold leading-normal text-[#102c40]"
-                >
-                  Password
-                </Label>
-                <div className="relative">
-                  <Lock
-                    className="pointer-events-none absolute top-1/2 left-[15px] size-[19px] -translate-y-1/2 text-[#526a7a]"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    id="landing-password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    placeholder="Enter your password"
-                    disabled={isSubmitting}
-                    aria-invalid={Boolean(errors.password)}
-                    className="h-[54px] rounded-[10px] border-[#cedce4] bg-white pr-[48px] pl-[45px] text-[15px] text-[#102c40] placeholder:text-[#526a7a] focus-visible:border-[#086b98] focus-visible:ring-3 focus-visible:ring-[#086b98]/20 md:text-[15px]"
-                    {...register("password")}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute top-1/2 right-[15px] -translate-y-1/2 cursor-pointer rounded p-0.5 text-[#526a7a] transition-colors outline-none hover:text-[#102c40] focus-visible:ring-2 focus-visible:ring-[#086b98]"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="size-[19px]" aria-hidden="true" />
-                    ) : (
-                      <Eye className="size-[19px]" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
-                {errors.password ? (
-                  <p className="text-xs text-destructive">
-                    {errors.password.message}
-                  </p>
-                ) : null}
-              </div>
-
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="h-[54px] w-full cursor-pointer gap-[10px] rounded-[10px] bg-[#086b98] text-[16px] font-bold text-white hover:bg-[#075985] focus-visible:ring-3 focus-visible:ring-[#086b98]/30"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="size-[19px] animate-spin" />
-                    Signing in...
-                  </>
-                ) : (
-                  <>
-                    Sign in
-                    <ArrowRight className="size-[19px]" aria-hidden="true" />
-                  </>
-                )}
-              </Button>
-
-              <p className="text-[13px] font-normal leading-normal text-[#526a7a]">
-                Need access? Contact your school administrator.
-              </p>
-            </form>
-          ) : (
-            <div
-              id={`portal-panel-${activePortal}`}
-              role="tabpanel"
-              aria-labelledby={`portal-tab-${activePortal}`}
-              className="mt-6 space-y-5"
-            >
-              <div className="rounded-[12px] border border-[#cedce4] bg-[#eaf4f9]/50 p-5">
-                <p className="text-[15px] font-bold text-[#102c40]">
-                  {selectedPortal.label} Portal
-                </p>
-                <p className="mt-1.5 text-[14px] leading-relaxed text-[#526a7a]">
-                  {selectedPortal.description} Sign-in for{" "}
-                  {selectedPortal.label} is not enabled on the landing page yet.
-                </p>
-                <div className="mt-4">
-                  <Button
-                    type="button"
-                    nativeButton={false}
-                    render={<Link href={selectedPortal.loginPath} />}
-                    className="h-[44px] gap-2 rounded-[10px] bg-[#086b98] px-4 text-[14px] font-bold text-white hover:bg-[#075985]"
-                  >
-                    Go to {selectedPortal.label} portal
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </Button>
-                </div>
-              </div>
-
-              <p className="text-[13px] font-normal leading-normal text-[#526a7a]">
-                Need access? Contact your school administrator.
-              </p>
-            </div>
-          )}
         </div>
 
         {/* Right Footer */}

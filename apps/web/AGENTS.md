@@ -15,3 +15,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## UI Component Policy (shadcn/ui-first)
+
+- Use official free `shadcn/ui` components, compositions, and blocks first (`https://ui.shadcn.com/`), preserving the project's `@base-ui/react` + `base-nova` configuration in `components.json`. Never mix incompatible Radix UI primitives.
+- Reuse existing shared components in `src/components/shared/` (`DatePicker`, `FormField`, `ConfirmationDialog`, `EmptyState`, `PageHeader`, `loading-states`) and `src/components/ui/` before adding new components.
+- Never use paid components, templates, registries, or subscriptions.
+- Avoid native `<input type="date">`, `<select>`, `<label>`, raw `<button>` controls, or native `title` tooltips where a shadcn component or shared composition exists (`DatePicker`, `Select`, `Label`, `Button`, `Tooltip`, `AlertDialog`, `Dialog`).
+- Create custom components only when no suitable free shadcn/ui component or composition exists; match Simpluxe design tokens (`globals.css`, Geist typography, semantic status colors) and document the reason.

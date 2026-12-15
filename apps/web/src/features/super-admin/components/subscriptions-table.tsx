@@ -27,6 +27,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { SchoolStatus } from "../lib/schools-api";
 import type { SubscriptionSchoolItem } from "../lib/super-admin-api";
 
@@ -134,13 +139,13 @@ export function SubscriptionsTable({
 
   return (
     <section
-      aria-label="School plan estimates"
+      aria-label="School subscription estimates"
       className="overflow-hidden rounded-[12px] border border-[#e2e9ed] bg-white shadow-[0px_3px_10px_0px_rgba(15,43,64,0.03)]"
     >
       <div className="px-[21px] pt-[19px] pb-5">
         <div className="space-y-1">
           <h2 className="text-[18px] leading-tight font-semibold text-[#102c40]">
-            School plan estimates
+            School subscription estimates
           </h2>
           <p className="text-[13px] leading-tight text-[#526a7a]">
             {subscriptions.length}{" "}
@@ -238,10 +243,10 @@ export function SubscriptionsTable({
                 Academic year
               </TableHead>
               <TableHead className="w-[11%] min-w-[90px] text-[12px] font-semibold text-[#526a7a]">
-                Students
+                Eligible students
               </TableHead>
               <TableHead className="w-[15%] min-w-[125px] text-[12px] font-semibold text-[#526a7a]">
-                Estimated plan
+                Estimated subscription
               </TableHead>
               <TableHead className="w-[12%] min-w-[100px] text-[12px] font-semibold text-[#526a7a]">
                 Collected
@@ -284,8 +289,23 @@ export function SubscriptionsTable({
                     <TableCell className="text-[14px] font-semibold text-[#102c40] tabular-nums">
                       ₹{item.estimatedAnnualPlanInr.toLocaleString("en-IN")}
                     </TableCell>
-                    <TableCell className="text-[13px] text-[#8ea0ad]">
-                      Unavailable
+                    <TableCell className="text-[14px] text-[#8ea0ad]">
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <span
+                              tabIndex={0}
+                              aria-label="Billing ledger not enabled"
+                              className="cursor-default outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                          }
+                        >
+                          —
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          Billing ledger not enabled
+                        </TooltipContent>
+                      </Tooltip>
                     </TableCell>
                     <TableCell>
                       <span
@@ -306,7 +326,7 @@ export function SubscriptionsTable({
                         variant="ghost"
                         size="icon"
                         onClick={() => onViewSubscription(item)}
-                        aria-label={`View plan estimate for ${item.schoolName}`}
+                        aria-label={`View subscription estimate for ${item.schoolName}`}
                         className="size-8 rounded-[8px] text-[#526a7a] hover:bg-[#f4f7fb] hover:text-[#086b98]"
                       >
                         <Eye className="size-4" strokeWidth={2} />
@@ -329,7 +349,7 @@ export function SubscriptionsTable({
                       <p className="text-[13px] text-[#526a7a]">
                         {hasActiveFilters
                           ? "Try adjusting your search or filters."
-                          : "Register a school to view plan estimates."}
+                          : "Register a school to view subscription estimates."}
                       </p>
                     </div>
                     {hasActiveFilters && (

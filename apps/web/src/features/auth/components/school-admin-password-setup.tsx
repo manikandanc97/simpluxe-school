@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GoogleOAuthButton } from "./google-oauth-button";
 
 export function SchoolAdminPasswordSetup() {
   const router = useRouter();
@@ -48,7 +49,7 @@ export function SchoolAdminPasswordSetup() {
       });
       const body = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) throw new Error(body?.error ?? "Unable to set password");
-      router.replace("/school-admin/login");
+      router.replace("/");
       router.refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to set password");
@@ -62,8 +63,16 @@ export function SchoolAdminPasswordSetup() {
       <div className="w-full max-w-md space-y-6">
         <div className="flex justify-center"><Link href="/"><BrandLogo /></Link></div>
         <Card>
-          <CardHeader><CardTitle>Set your password</CardTitle><CardDescription>Create a secure password to finish your School Admin invitation.</CardDescription></CardHeader>
-          <CardContent>
+          <CardHeader><CardTitle>Finish your setup</CardTitle><CardDescription>Sign in with Google or create a password to accept your School Admin invitation.</CardDescription></CardHeader>
+          <CardContent className="space-y-4">
+            <GoogleOAuthButton portalId="school-admin" disabled={submitting} />
+            <div className="relative flex items-center py-1">
+              <div className="grow border-t border-border" />
+              <span className="mx-3 shrink-0 text-xs uppercase tracking-wider text-muted-foreground">
+                or set a password
+              </span>
+              <div className="grow border-t border-border" />
+            </div>
             <form onSubmit={submit} className="space-y-4">
               {error ? <Alert variant="destructive"><AlertCircle className="size-4" /><AlertDescription>{error}</AlertDescription></Alert> : null}
               <div className="space-y-1.5"><Label htmlFor="new-password">New password</Label><Input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} disabled={submitting} /></div>

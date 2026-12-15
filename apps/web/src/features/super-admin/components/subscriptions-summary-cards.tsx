@@ -6,6 +6,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
+import { getBillingMetricDisplay } from "../lib/billing-display";
 
 type SummaryCardTone = "blue" | "green" | "amber" | "slate";
 
@@ -64,11 +65,21 @@ export function SubscriptionsSummaryCards({
   academicYearLabel,
 }: SubscriptionsSummaryCardsProps) {
   const inactiveCount = Math.max(0, totalSchoolsCount - activeSchoolsCount);
+  const collectedDisplay = getBillingMetricDisplay({
+    metric: "collected",
+    totalSchools: totalSchoolsCount,
+    totalEligibleStudents,
+  });
+  const pendingDisplay = getBillingMetricDisplay({
+    metric: "pending",
+    totalSchools: totalSchoolsCount,
+    totalEligibleStudents,
+  });
 
   const cards: SummaryCardItem[] = [
     {
       id: "annual-plan-value",
-      label: "Estimated annual plan",
+      label: "Estimated subscriptions",
       value: `₹${estimatedAnnualPlanValueInr.toLocaleString("en-IN")}`,
       subtitle: `${totalEligibleStudents.toLocaleString("en-IN")} eligible students · ${academicYearLabel}`,
       icon: IndianRupee,
@@ -77,16 +88,16 @@ export function SubscriptionsSummaryCards({
     {
       id: "amount-collected",
       label: "Amount collected",
-      value: "Unavailable",
-      subtitle: "Billing ledger not enabled yet",
+      value: collectedDisplay.value,
+      subtitle: collectedDisplay.description,
       icon: CheckCircle2,
       tone: "slate",
     },
     {
       id: "pending-amount",
       label: "Pending balance",
-      value: "Unavailable",
-      subtitle: "Invoicing not enabled yet",
+      value: pendingDisplay.value,
+      subtitle: pendingDisplay.description,
       icon: Clock,
       tone: "slate",
     },

@@ -5,33 +5,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
-  AlertTriangle,
   Building2,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
-  Loader2,
   MoreHorizontal,
   PauseCircle,
   Pencil,
   RotateCcw,
   Search,
   Trash2,
-  X,
 } from "lucide-react";
 import { cn } from "cn";
-import { toast } from "sonner";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -42,7 +29,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -134,91 +120,65 @@ export function SchoolsDirectoryTable({
   const router = useRouter();
   const [schoolToDelete, setSchoolToDelete] =
     React.useState<SchoolSummaryItem | null>(null);
-  const [deleteConfirmCode, setDeleteConfirmCode] = React.useState("");
-  const [mutatingSchoolId, setMutatingSchoolId] = React.useState<string | null>(
-    null,
-  );
-  const [isDeleting, setIsDeleting] = React.useState(false);
+  const [statusChange, setStatusChange] = React.useState<{
+    school: SchoolSummaryItem;
+    nextStatus: SchoolStatus;
+  } | null>(null);
 
   function handleOpenDeleteDialog(school: SchoolSummaryItem) {
-    setDeleteConfirmCode("");
     setSchoolToDelete(school);
-  }
-
-  function handleCloseDeleteDialog() {
-    if (isDeleting) {
-      return;
-    }
-    setDeleteConfirmCode("");
-    setSchoolToDelete(null);
   }
 
   async function handleStatusChange(
     school: SchoolSummaryItem,
     nextStatus: SchoolStatus,
   ) {
-    if (mutatingSchoolId) {
-      return;
-    }
-
-    setMutatingSchoolId(school.id);
     try {
       await updateSchoolStatusRequest(school.id, nextStatus);
-      toast.success(
-        nextStatus === "ACTIVE"
-          ? `${school.name} activated`
-          : `${school.name} set to ${STATUS_BADGE_MAP[nextStatus].label.toLowerCase()}`,
-      );
       onMutated();
       router.refresh();
+      return {
+        toast: {
+          title:
+            nextStatus === "ACTIVE"
+              ? `${school.name} activated`
+              : `${school.name} set to ${STATUS_BADGE_MAP[nextStatus].label.toLowerCase()}`,
+        },
+      };
     } catch (err) {
-      const message =
-        err instanceof SchoolsApiError
-          ? err.message
-          : "Unable to update school status.";
-      toast.error("Status update failed", { description: message });
-    } finally {
-      setMutatingSchoolId(null);
+      throw err instanceof SchoolsApiError
+        ? err
+        : new Error("Unable to update school status.");
     }
   }
 
   async function handleConfirmArchiveOrDelete() {
-    if (
-      !schoolToDelete ||
-      deleteConfirmCode.trim() !== schoolToDelete.code ||
-      isDeleting
-    ) {
+    if (!schoolToDelete) {
       return;
     }
 
     const target = schoolToDelete;
-    setIsDeleting(true);
     try {
       const result = await archiveOrDeleteSchoolRequest(target.id);
-      setDeleteConfirmCode("");
-      setSchoolToDelete(null);
-
-      if (result.action === "ARCHIVED") {
-        toast.success(`${target.name} archived`, {
-          description:
-            "Dependent records exist, so the school was safely archived instead of deleted.",
-        });
-      } else {
-        toast.success(`${target.name} deleted`, {
-          description: "The school record has been permanently removed.",
-        });
-      }
-
       onMutated();
       router.refresh();
+      return {
+        toast:
+          result.action === "ARCHIVED"
+            ? {
+                title: `${target.name} archived`,
+                description:
+                  "Dependent records exist, so the school was safely archived instead of deleted.",
+              }
+            : {
+                title: `${target.name} deleted`,
+                description: "The school record has been permanently removed.",
+              },
+      };
     } catch (err) {
-      const message =
-        err instanceof SchoolsApiError
-          ? err.message
-          : "Unable to archive or delete school.";
-      toast.error("Action failed", { description: message });
-    } finally {
-      setIsDeleting(false);
+      throw err instanceof SchoolsApiError
+        ? err
+        : new Error("Unable to archive or delete school.");
     }
   }
 
@@ -379,8 +339,6 @@ export function SchoolsDirectoryTable({
               ) : schools.length > 0 ? (
                 schools.map((school) => {
                   const statusStyle = STATUS_BADGE_MAP[school.status];
-                  const isRowMutating = mutatingSchoolId === school.id;
-
                   return (
                     <TableRow
                       key={school.id}
@@ -428,20 +386,15 @@ export function SchoolsDirectoryTable({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                disabled={isRowMutating}
                                 aria-label={`Actions for ${school.name}`}
                                 className="size-8 rounded-[8px] text-[#526a7a] hover:bg-[#f4f7fb] hover:text-[#102c40]"
                               />
                             }
                           >
-                            {isRowMutating ? (
-                              <Loader2 className="size-4 animate-spin" />
-                            ) : (
-                              <MoreHorizontal
-                                className="size-4"
-                                strokeWidth={2.2}
-                              />
-                            )}
+                            <MoreHorizontal
+                              className="size-4"
+                              strokeWidth={2.2}
+                            />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent
                             align="end"
@@ -472,9 +425,11 @@ export function SchoolsDirectoryTable({
                               </DropdownMenuItem>
                               {school.status === "ACTIVE" ? (
                                 <DropdownMenuItem
-                                  disabled={Boolean(mutatingSchoolId)}
                                   onClick={() =>
-                                    void handleStatusChange(school, "SUSPENDED")
+                                    setStatusChange({
+                                      school,
+                                      nextStatus: "SUSPENDED",
+                                    })
                                   }
                                   className="gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] font-medium text-amber-700 focus:bg-amber-50 focus:text-amber-800"
                                 >
@@ -483,9 +438,11 @@ export function SchoolsDirectoryTable({
                                 </DropdownMenuItem>
                               ) : (
                                 <DropdownMenuItem
-                                  disabled={Boolean(mutatingSchoolId)}
                                   onClick={() =>
-                                    void handleStatusChange(school, "ACTIVE")
+                                    setStatusChange({
+                                      school,
+                                      nextStatus: "ACTIVE",
+                                    })
                                   }
                                   className="gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] font-medium text-[#187653] focus:bg-[#e8f5ef]/70 focus:text-[#187653]"
                                 >
@@ -499,7 +456,6 @@ export function SchoolsDirectoryTable({
                                 <DropdownMenuSeparator className="my-1.5 bg-[#e2e9ed]" />
                                 <DropdownMenuGroup>
                                   <DropdownMenuItem
-                                    disabled={Boolean(mutatingSchoolId)}
                                     onClick={() =>
                                       handleOpenDeleteDialog(school)
                                     }
@@ -616,93 +572,53 @@ export function SchoolsDirectoryTable({
         </nav>
       </div>
 
-      {schoolToDelete ? (
-        <AlertDialog
-          open
-          onOpenChange={(open) => {
-            if (!open) {
-              handleCloseDeleteDialog();
-            }
-          }}
-        >
-          <AlertDialogContent className="sm:max-w-[460px]">
-            <AlertDialogHeader>
-              <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-red-50 text-red-600">
-                <AlertTriangle className="size-5" aria-hidden="true" />
-              </div>
-              <AlertDialogTitle className="text-[18px] font-semibold text-[#102c40]">
-                Archive or delete {schoolToDelete.name}?
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-[13px] leading-relaxed text-[#526a7a]">
-                Schools with dependent records (such as memberships, academic
-                data, or audit logs) are safely archived instead of deleted.
-                {schoolToDelete.studentCount > 0
-                  ? ` Currently ${schoolToDelete.studentCount.toLocaleString("en-IN")} student record(s) are linked.`
-                  : ""}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
+      <ConfirmationDialog
+        open={statusChange !== null}
+        onOpenChange={(open) => !open && setStatusChange(null)}
+        title={
+          statusChange?.nextStatus === "ACTIVE"
+            ? `Reactivate ${statusChange?.school.name ?? "school"}?`
+            : `Suspend ${statusChange?.school.name ?? "school"}?`
+        }
+        description={
+          statusChange?.nextStatus === "ACTIVE"
+            ? "This restores access to the school workspace for authorized users."
+            : "Authorized school users will be unable to access this workspace until it is reactivated."
+        }
+        confirmLabel={statusChange?.nextStatus === "ACTIVE" ? "Reactivate school" : "Suspend school"}
+        loadingLabel={statusChange?.nextStatus === "ACTIVE" ? "Reactivating..." : "Suspending..."}
+        variant={statusChange?.nextStatus === "ACTIVE" ? "positive" : "warning"}
+        onConfirm={() =>
+          statusChange
+            ? handleStatusChange(statusChange.school, statusChange.nextStatus)
+            : undefined
+        }
+        errorToastTitle="Status update failed"
+      />
 
-            <div className="space-y-2 py-1">
-              <Label
-                htmlFor="delete-school-confirm-code"
-                className="text-[13px] font-medium text-[#102c40]"
-              >
-                Type{" "}
-                <span className="rounded bg-[#f1f6f9] px-1.5 py-0.5 font-mono text-[12px] font-semibold text-[#102c40]">
-                  {schoolToDelete.code}
-                </span>{" "}
-                to confirm
-              </Label>
-              <Input
-                id="delete-school-confirm-code"
-                type="text"
-                value={deleteConfirmCode}
-                onChange={(event) => setDeleteConfirmCode(event.target.value)}
-                placeholder={schoolToDelete.code}
-                disabled={isDeleting}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                className="h-10 rounded-[8px] border-[#e2e9ed] bg-white font-mono text-[13px] text-[#102c40] shadow-none focus-visible:border-red-500 focus-visible:ring-red-500/20"
-              />
-            </div>
-
-            <AlertDialogFooter>
-              <AlertDialogCancel
-                autoFocus
-                disabled={isDeleting}
-                onClick={handleCloseDeleteDialog}
-                className="gap-1.5 rounded-[8px] border-[#e2e9ed] text-[#102c40]"
-              >
-                <X className="size-3.5 text-[#526a7a]" aria-hidden="true" />
-                <span>Cancel</span>
-              </AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                disabled={
-                  isDeleting || deleteConfirmCode.trim() !== schoolToDelete.code
-                }
-                onClick={(event) => {
-                  event.preventDefault();
-                  void handleConfirmArchiveOrDelete();
-                }}
-                className="gap-1.5 rounded-[8px] disabled:pointer-events-none disabled:opacity-45"
-              >
-                {isDeleting ? (
-                  <Loader2
-                    className="size-3.5 animate-spin"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Trash2 className="size-3.5" aria-hidden="true" />
-                )}
-                <span>{isDeleting ? "Processing..." : "Confirm"}</span>
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      ) : null}
+      <ConfirmationDialog
+        open={schoolToDelete !== null}
+        onOpenChange={(open) => !open && setSchoolToDelete(null)}
+        title={`Archive or delete ${schoolToDelete?.name ?? "school"}?`}
+        description={
+          <>
+            Schools with dependent memberships, academic data, or audit logs are safely archived instead of deleted.
+            {schoolToDelete && schoolToDelete.studentCount > 0
+              ? ` ${schoolToDelete.studentCount.toLocaleString("en-IN")} student record(s) are currently linked.`
+              : " A school without dependent records may be permanently deleted."}
+          </>
+        }
+        confirmLabel="Archive or delete school"
+        loadingLabel="Processing..."
+        variant="destructive"
+        typedConfirmation={
+          schoolToDelete
+            ? { value: schoolToDelete.code, caseSensitive: true }
+            : undefined
+        }
+        onConfirm={handleConfirmArchiveOrDelete}
+        errorToastTitle="Archive or delete failed"
+      />
     </section>
   );
 }

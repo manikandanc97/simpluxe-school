@@ -34,7 +34,8 @@ export const ROLE_PERMISSION_DEFINITIONS: RolePermissionDefinition[] = [
       },
       {
         module: "Subscriptions & Billing",
-        access: "View and manage annual plans across all schools",
+        access:
+          "View and manage annual subscription estimates across all schools",
         level: "full",
       },
       {
@@ -139,8 +140,9 @@ export const ROLE_PERMISSION_DEFINITIONS: RolePermissionDefinition[] = [
         level: "read",
       },
       {
-        module: "Fee Statements",
-        access: "View fee status and payment receipts for linked students",
+        module: "Simpluxe Subscription",
+        access:
+          "View annual subscription status when parent billing is enabled",
         level: "read",
       },
       {

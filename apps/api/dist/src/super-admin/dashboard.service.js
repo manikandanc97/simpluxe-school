@@ -45,6 +45,36 @@ function buildRecentMonthBuckets(monthsCount, now = new Date()) {
     }
     return buckets;
 }
+function buildMonthBucketsFromStartKey(startKey, now = new Date()) {
+    const currentKey = formatKolkataYearMonth(now);
+    const [startYearStr, startMonthStr] = startKey.split('-');
+    const [currYearStr, currMonthStr] = currentKey.split('-');
+    const startTotalMonths = Number(startYearStr) * 12 + (Number(startMonthStr) - 1);
+    const currTotalMonths = Number(currYearStr) * 12 + (Number(currMonthStr) - 1);
+    if (currTotalMonths < startTotalMonths) {
+        return buildRecentMonthBuckets(1, now);
+    }
+    const totalCount = currTotalMonths - startTotalMonths + 1;
+    const includeYear = totalCount > 12;
+    const buckets = [];
+    for (let m = startTotalMonths; m <= currTotalMonths; m += 1) {
+        const year = Math.floor(m / 12);
+        const monthIndex = m % 12;
+        const d = new Date(Date.UTC(year, monthIndex, 15));
+        const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+        const label = new Intl.DateTimeFormat('en-US', {
+            month: 'short',
+            ...(includeYear ? { year: '2-digit' } : {}),
+            timeZone: 'UTC',
+        }).format(d);
+        buckets.push({
+            key,
+            label,
+            isCurrent: key === currentKey,
+        });
+    }
+    return buckets;
+}
 let SuperAdminDashboardService = class SuperAdminDashboardService {
     tenantContextService;
     encryptionService;
@@ -57,12 +87,19 @@ let SuperAdminDashboardService = class SuperAdminDashboardService {
             throw new ForbiddenException('Super Admin privileges required');
         }
     }
-    async getOverview(tenant) {
+    async getOverview(tenant, range = '6m') {
         this.assertSuperAdmin(tenant);
         return this.tenantContextService.runInContext(tenant, async (tx) => {
-            const buckets = buildRecentMonthBuckets(6);
-            const oldestStart = new Date(`${buckets[0].key}-01T00:00:00.000Z`);
-            oldestStart.setUTCDate(oldestStart.getUTCDate() - 1);
+            const isAllTime = range === 'all';
+            const monthsCount = range === '3m' ? 3 : range === '12m' ? 12 : 6;
+            const defaultBuckets = buildRecentMonthBuckets(monthsCount);
+            const oldestStart = isAllTime
+                ? undefined
+                : (() => {
+                    const d = new Date(`${defaultBuckets[0].key}-01T00:00:00.000Z`);
+                    d.setUTCDate(d.getUTCDate() - 1);
+                    return d;
+                })();
             const [totalSchools, activeSchools, totalStudents, eligibleStudents, recentCreatedDates, recentSchools,] = await Promise.all([
                 tx.school.count(),
                 tx.school.count({ where: { status: SchoolStatus.ACTIVE } }),
@@ -74,7 +111,7 @@ let SuperAdminDashboardService = class SuperAdminDashboardService {
                     },
                 }),
                 tx.school.findMany({
-                    where: { createdAt: { gte: oldestStart } },
+                    ...(oldestStart ? { where: { createdAt: { gte: oldestStart } } } : {}),
                     select: { createdAt: true },
                 }),
                 tx.school.findMany({
@@ -96,11 +133,19 @@ let SuperAdminDashboardService = class SuperAdminDashboardService {
                 }),
             ]);
             const countsByMonth = new Map();
+            let earliestKey = null;
             for (const row of recentCreatedDates) {
                 const key = formatKolkataYearMonth(row.createdAt);
                 countsByMonth.set(key, (countsByMonth.get(key) ?? 0) + 1);
+                if (!earliestKey || key < earliestKey) {
+                    earliestKey = key;
+                }
             }
+            const buckets = isAllTime && earliestKey
+                ? buildMonthBucketsFromStartKey(earliestKey)
+                : defaultBuckets;
             return {
+                range,
                 metrics: {
                     totalSchools,
                     activeSchools,
@@ -153,7 +198,9 @@ let SuperAdminDashboardService = class SuperAdminDashboardService {
                         },
                         _count: {
                             select: {
-                                students: true,
+                                students: {
+                                    where: { status: StudentStatus.ACTIVE },
+                                },
                             },
                         },
                     },

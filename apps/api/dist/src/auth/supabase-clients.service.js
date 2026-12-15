@@ -11,7 +11,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 import { Inject, Injectable } from '@nestjs/common';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, } from '@supabase/supabase-js';
 import { SUPABASE_AUTH_CONFIG, } from './supabase-auth.config.js';
 const SERVER_ONLY_AUTH_OPTIONS = {
     auth: {
@@ -33,6 +33,16 @@ let SupabaseClientsService = class SupabaseClientsService {
     }
     createIsolatedAuthClient() {
         return createClient(this.url, this.publishableKey, SERVER_ONLY_AUTH_OPTIONS);
+    }
+    createIsolatedPkceClient(storage) {
+        return createClient(this.url, this.publishableKey, {
+            auth: {
+                ...SERVER_ONLY_AUTH_OPTIONS.auth,
+                persistSession: true,
+                flowType: 'pkce',
+                storage,
+            },
+        });
     }
     getPublicClient() {
         return this.publicClient;

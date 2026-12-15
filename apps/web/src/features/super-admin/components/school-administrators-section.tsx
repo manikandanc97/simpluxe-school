@@ -8,6 +8,7 @@ import { cn } from "cn";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
+import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -135,21 +136,22 @@ export function SchoolAdministratorsSection({ schoolId, schoolName, administrato
 }) {
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = React.useState(false);
-  const [pendingMembershipId, setPendingMembershipId] = React.useState<string | null>(null);
+  const [accessChange, setAccessChange] = React.useState<{
+    admin: SchoolAdministratorDisplay;
+    status: "ACTIVE" | "SUSPENDED";
+  } | null>(null);
 
   async function changeStatus(admin: SchoolAdministratorDisplay, status: "ACTIVE" | "SUSPENDED") {
-    if (pendingMembershipId) return;
-    setPendingMembershipId(admin.membershipId);
     try {
       await updateSchoolAdministratorStatusRequest(schoolId, admin.membershipId, status);
-      toast.success(status === "ACTIVE" ? `${admin.fullName} reactivated` : `${admin.fullName} suspended`);
       router.refresh();
+      return {
+        toast: {
+          title: status === "ACTIVE" ? `${admin.fullName} reactivated` : `${admin.fullName} suspended`,
+        },
+      };
     } catch (error) {
-      toast.error("Unable to update access", {
-        description: error instanceof SchoolsApiError ? error.message : "Please try again.",
-      });
-    } finally {
-      setPendingMembershipId(null);
+      throw error instanceof SchoolsApiError ? error : new Error("Please try again.");
     }
   }
 
@@ -178,7 +180,6 @@ export function SchoolAdministratorsSection({ schoolId, schoolName, administrato
             <div className="space-y-3.5">
               {administrators.map((admin) => {
                 const badge = BADGES[admin.membershipStatus];
-                const pending = pendingMembershipId === admin.membershipId;
                 return (
                   <article key={admin.membershipId} className="rounded-[12px] border border-[#e2e9ed] bg-[#f9fbfc] p-4">
                     <div className="flex items-start justify-between gap-3">
@@ -190,13 +191,13 @@ export function SchoolAdministratorsSection({ schoolId, schoolName, administrato
                         <span className={cn("rounded-full px-3 py-1 text-[12px] font-semibold", badge.className)}>{badge.label}</span>
                         <DropdownMenu>
                           <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon" aria-label={`Actions for ${admin.fullName}`} className="size-8" />}>
-                            {pending ? <Loader2 className="size-4 animate-spin" /> : <MoreHorizontal className="size-4" />}
+                            <MoreHorizontal className="size-4" />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             {admin.membershipStatus === "SUSPENDED" ? (
-                              <DropdownMenuItem disabled={pending} onClick={() => void changeStatus(admin, "ACTIVE")}><CheckCircle2 className="size-4 text-[#187653]" /> Reactivate access</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setAccessChange({ admin, status: "ACTIVE" })}><CheckCircle2 className="size-4 text-[#187653]" /> Reactivate access</DropdownMenuItem>
                             ) : (
-                              <DropdownMenuItem disabled={pending} onClick={() => void changeStatus(admin, "SUSPENDED")}><PauseCircle className="size-4 text-amber-600" /> Suspend access</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setAccessChange({ admin, status: "SUSPENDED" })}><PauseCircle className="size-4 text-amber-600" /> Suspend access</DropdownMenuItem>
                             )}
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -215,6 +216,29 @@ export function SchoolAdministratorsSection({ schoolId, schoolName, administrato
         </div>
       </section>
       {dialogOpen ? <AdministratorFormDialog schoolId={schoolId} schoolName={schoolName} onClose={() => setDialogOpen(false)} /> : null}
+      <ConfirmationDialog
+        open={accessChange !== null}
+        onOpenChange={(open) => !open && setAccessChange(null)}
+        title={
+          accessChange?.status === "ACTIVE"
+            ? `Reactivate ${accessChange?.admin.fullName ?? "administrator"}?`
+            : `Suspend ${accessChange?.admin.fullName ?? "administrator"}?`
+        }
+        description={
+          accessChange?.status === "ACTIVE"
+            ? `This restores ${accessChange?.admin.fullName ?? "this administrator"}'s access to ${schoolName}.`
+            : `This immediately revokes ${accessChange?.admin.fullName ?? "this administrator"}'s access to ${schoolName} until reactivated.`
+        }
+        confirmLabel={accessChange?.status === "ACTIVE" ? "Reactivate access" : "Suspend access"}
+        loadingLabel={accessChange?.status === "ACTIVE" ? "Reactivating..." : "Suspending..."}
+        variant={accessChange?.status === "ACTIVE" ? "positive" : "warning"}
+        onConfirm={() =>
+          accessChange
+            ? changeStatus(accessChange.admin, accessChange.status)
+            : undefined
+        }
+        errorToastTitle="Unable to update access"
+      />
     </>
   );
 }

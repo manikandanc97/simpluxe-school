@@ -12,7 +12,7 @@ import {
   User,
 } from "lucide-react";
 import { cn } from "cn";
-import { toast } from "sonner";
+import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -205,6 +205,7 @@ export function DashboardShell({
   const portal = portalConfigs[portalId];
   const displayUser = userDisplay ?? portal.user;
   const [isSigningOut, setIsSigningOut] = React.useState(false);
+  const [signOutDialogOpen, setSignOutDialogOpen] = React.useState(false);
   const unreadCount = dummyNotifications.filter((n) => n.unread).length;
 
   async function handleSignOut() {
@@ -231,18 +232,18 @@ export function DashboardShell({
           : undefined,
       });
 
-      if (logoutRes.ok) {
-        toast.success("Signed out successfully");
-      } else {
-        toast.error("Sign out failed", {
-          description: "Session cleared locally.",
-        });
+      if (!logoutRes.ok) {
+        throw new Error("Your session could not be ended. Please try again.");
       }
-    } catch {
-      toast.error("Sign out encountered an issue");
-    } finally {
+
       router.replace(logoutRedirectTo);
       router.refresh();
+      return { toast: { title: "Signed out successfully" } };
+    } catch (error) {
+      throw error instanceof Error
+        ? error
+        : new Error("Your session could not be ended. Please try again.");
+    } finally {
       setIsSigningOut(false);
     }
   }
@@ -436,7 +437,7 @@ export function DashboardShell({
                   <DropdownMenuItem
                     variant="destructive"
                     disabled={isSigningOut}
-                    onClick={logoutRedirectTo ? () => void handleSignOut() : undefined}
+                    onClick={logoutRedirectTo ? () => setSignOutDialogOpen(true) : undefined}
                   >
                     <LogOut className="size-4" />
                     <span>{isSigningOut ? "Signing out..." : "Sign out"}</span>
@@ -459,6 +460,17 @@ export function DashboardShell({
           </div>
         </main>
       </SidebarInset>
+      <ConfirmationDialog
+        open={signOutDialogOpen}
+        onOpenChange={setSignOutDialogOpen}
+        title="Sign out of Simpluxe?"
+        description="You will need to sign in again to access this school workspace."
+        confirmLabel="Sign out"
+        loadingLabel="Signing out..."
+        variant="brand"
+        onConfirm={handleSignOut}
+        errorToastTitle="Sign out failed"
+      />
     </SidebarProvider>
   );
 }

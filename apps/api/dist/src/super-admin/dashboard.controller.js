@@ -22,8 +22,9 @@ let SuperAdminDashboardController = class SuperAdminDashboardController {
     constructor(dashboardService) {
         this.dashboardService = dashboardService;
     }
-    getOverview(tenant) {
-        return this.dashboardService.getOverview(tenant);
+    getOverview(tenant, range) {
+        const normalizedRange = range === '3m' || range === '12m' || range === 'all' ? range : '6m';
+        return this.dashboardService.getOverview(tenant, normalizedRange);
     }
     getSubscriptions(tenant) {
         return this.dashboardService.getSubscriptions(tenant);
@@ -42,8 +43,9 @@ let SuperAdminDashboardController = class SuperAdminDashboardController {
 __decorate([
     Get('overview'),
     __param(0, CurrentTenant()),
+    __param(1, Query('range')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], SuperAdminDashboardController.prototype, "getOverview", null);
 __decorate([

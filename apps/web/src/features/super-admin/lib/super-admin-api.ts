@@ -2,7 +2,17 @@ import { SchoolsApiError, type SchoolStatus } from "./schools-api";
 
 export const ANNUAL_PRICE_PER_STUDENT_INR = 200;
 
+export type OverviewDateRange = "3m" | "6m" | "12m" | "all";
+
+export const OVERVIEW_DATE_RANGE_LABELS: Record<OverviewDateRange, string> = {
+  "3m": "Last 3 months",
+  "6m": "Last 6 months",
+  "12m": "Last 12 months",
+  all: "All time",
+};
+
 export interface OverviewDataResponse {
+  range?: OverviewDateRange;
   metrics: {
     totalSchools: number;
     activeSchools: number;
@@ -154,6 +164,31 @@ export interface SettingsDataResponse {
     code: string;
     status: SchoolStatus;
   }>;
+}
+
+export async function fetchOverviewData(
+  range: OverviewDateRange,
+  signal?: AbortSignal,
+): Promise<OverviewDataResponse> {
+  const res = await fetch(
+    `/api/super-admin/overview?range=${encodeURIComponent(range)}`,
+    {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+      signal,
+    },
+  );
+  const payload = (await res.json().catch(() => null)) as
+    | (OverviewDataResponse & { error?: string })
+    | null;
+  if (!res.ok || !payload) {
+    throw new SchoolsApiError(
+      res.status,
+      payload?.error ?? "Unable to load overview data.",
+    );
+  }
+  return payload;
 }
 
 export async function fetchAnalyticsData(

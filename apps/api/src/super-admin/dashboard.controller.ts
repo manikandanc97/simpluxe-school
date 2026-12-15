@@ -12,6 +12,7 @@ import { TenantGuard } from '../tenant/tenant.guard.js';
 import type { TenantContext } from '../tenant/tenant.types.js';
 import {
   type AnalyticsRange,
+  type OverviewRange,
   SuperAdminDashboardService,
 } from './dashboard.service.js';
 
@@ -22,8 +23,13 @@ export class SuperAdminDashboardController {
   constructor(private readonly dashboardService: SuperAdminDashboardService) {}
 
   @Get('overview')
-  getOverview(@CurrentTenant() tenant: TenantContext) {
-    return this.dashboardService.getOverview(tenant);
+  getOverview(
+    @CurrentTenant() tenant: TenantContext,
+    @Query('range') range?: string,
+  ) {
+    const normalizedRange: OverviewRange =
+      range === '3m' || range === '12m' || range === 'all' ? range : '6m';
+    return this.dashboardService.getOverview(tenant, normalizedRange);
   }
 
   @Get('subscriptions')

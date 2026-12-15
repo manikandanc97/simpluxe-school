@@ -5,10 +5,36 @@ import { getCookieSecret, isProduction } from "./bff-config";
 export const ACCESS_TOKEN_COOKIE = "simpluxe_access_token";
 export const REFRESH_TOKEN_COOKIE = "simpluxe_refresh_token";
 export const SCHOOL_ID_COOKIE = "simpluxe_school_id";
+export const ACTIVE_ROLE_COOKIE = "simpluxe_active_role";
 export const CSRF_COOKIE = "simpluxe_csrf_token";
+export const OAUTH_FLOW_COOKIE = "simpluxe_oauth_flow";
 
 const REFRESH_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 const DEFAULT_ACCESS_MAX_AGE_SECONDS = 60 * 60;
+const OAUTH_FLOW_MAX_AGE_SECONDS = 5 * 60;
+const OAUTH_COOKIE_PATH = "/api/auth/oauth/google";
+
+export type WorkspaceRole = "SCHOOL_ADMIN" | "TEACHER" | "PARENT";
+export type OAuthPortal =
+  | "common"
+  | "super-admin"
+  | "school-admin"
+  | "teacher"
+  | "parent";
+
+export function isWorkspaceRole(value: unknown): value is WorkspaceRole {
+  return (
+    value === "SCHOOL_ADMIN" || value === "TEACHER" || value === "PARENT"
+  );
+}
+
+export interface OAuthFlowCookiePayload {
+  flowId: string;
+  state: string;
+  portal: OAuthPortal;
+  schoolId: string | null;
+  issuedAt: number;
+}
 
 function deriveEncryptionKey(): Buffer {
   return createHash("sha256").update(getCookieSecret()).digest();
@@ -60,6 +86,7 @@ export interface CookieSessionInput {
   refreshToken: string;
   expiresIn?: number | null;
   schoolId?: string | null;
+  activeRole?: WorkspaceRole | null;
 }
 
 export function setSessionCookies(
@@ -100,7 +127,98 @@ export function setSessionCookies(
       path: "/",
       maxAge: REFRESH_COOKIE_MAX_AGE_SECONDS,
     });
+  } else if (session.schoolId === null) {
+    response.cookies.set(SCHOOL_ID_COOKIE, "", {
+      httpOnly: true,
+      secure,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+    });
   }
+
+  if (session.activeRole) {
+    response.cookies.set(ACTIVE_ROLE_COOKIE, session.activeRole, {
+      httpOnly: true,
+      secure,
+      sameSite: "lax",
+      path: "/",
+      maxAge: REFRESH_COOKIE_MAX_AGE_SECONDS,
+    });
+  } else if (session.activeRole === null) {
+    response.cookies.set(ACTIVE_ROLE_COOKIE, "", {
+      httpOnly: true,
+      secure,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+    });
+  }
+}
+
+export function setOAuthFlowCookie(
+  response: NextResponse,
+  payload: OAuthFlowCookiePayload,
+  maxAgeSeconds = OAUTH_FLOW_MAX_AGE_SECONDS,
+): void {
+  response.cookies.set(OAUTH_FLOW_COOKIE, sealCookieValue(JSON.stringify(payload)), {
+    httpOnly: true,
+    secure: isProduction(),
+    sameSite: "lax",
+    path: OAUTH_COOKIE_PATH,
+    maxAge: maxAgeSeconds,
+  });
+}
+
+export function readOAuthFlowCookie(
+  request: NextRequest,
+): OAuthFlowCookiePayload | null {
+  const raw = unsealCookieValue(request.cookies.get(OAUTH_FLOW_COOKIE)?.value);
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as Partial<OAuthFlowCookiePayload>;
+    if (
+      typeof parsed.flowId !== "string" ||
+      !parsed.flowId ||
+      typeof parsed.state !== "string" ||
+      !parsed.state ||
+      (parsed.portal !== "common" &&
+        parsed.portal !== "super-admin" &&
+        parsed.portal !== "school-admin" &&
+        parsed.portal !== "teacher" &&
+        parsed.portal !== "parent") ||
+      typeof parsed.issuedAt !== "number"
+    ) {
+      return null;
+    }
+
+    if (Date.now() - parsed.issuedAt > OAUTH_FLOW_MAX_AGE_SECONDS * 1000) {
+      return null;
+    }
+
+    return {
+      flowId: parsed.flowId,
+      state: parsed.state,
+      portal: parsed.portal,
+      schoolId: typeof parsed.schoolId === "string" ? parsed.schoolId : null,
+      issuedAt: parsed.issuedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearOAuthFlowCookie(response: NextResponse): void {
+  response.cookies.set(OAUTH_FLOW_COOKIE, "", {
+    httpOnly: true,
+    secure: isProduction(),
+    sameSite: "lax",
+    path: OAUTH_COOKIE_PATH,
+    maxAge: 0,
+  });
 }
 
 export function clearSessionCookies(response: NextResponse): void {
@@ -109,6 +227,7 @@ export function clearSessionCookies(response: NextResponse): void {
     ACCESS_TOKEN_COOKIE,
     REFRESH_TOKEN_COOKIE,
     SCHOOL_ID_COOKIE,
+    ACTIVE_ROLE_COOKIE,
   ]) {
     response.cookies.set(name, "", {
       httpOnly: true,
@@ -124,6 +243,7 @@ export function readSessionCookies(request: NextRequest): {
   accessToken: string | null;
   refreshToken: string | null;
   schoolId: string | null;
+  activeRole: WorkspaceRole | null;
 } {
   const accessToken = unsealCookieValue(
     request.cookies.get(ACCESS_TOKEN_COOKIE)?.value,
@@ -132,10 +252,13 @@ export function readSessionCookies(request: NextRequest): {
     request.cookies.get(REFRESH_TOKEN_COOKIE)?.value,
   );
   const schoolId = request.cookies.get(SCHOOL_ID_COOKIE)?.value ?? null;
+  const rawRole = request.cookies.get(ACTIVE_ROLE_COOKIE)?.value;
+  const activeRole = isWorkspaceRole(rawRole) ? rawRole : null;
 
   return {
     accessToken,
     refreshToken,
     schoolId,
+    activeRole,
   };
 }

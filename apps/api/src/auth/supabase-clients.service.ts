@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  createClient,
+  type SupabaseClient,
+  type SupportedStorage,
+} from '@supabase/supabase-js';
 import {
   SUPABASE_AUTH_CONFIG,
   type SupabaseAuthConfig,
@@ -48,6 +52,27 @@ export class SupabaseClientsService {
       this.publishableKey,
       SERVER_ONLY_AUTH_OPTIONS,
     );
+  }
+
+  /**
+   * Returns an isolated PKCE-enabled Supabase Auth client backed by a
+   * single-use server-managed storage adapter for OAuth state/verifier flow.
+   *
+   * Note: `@supabase/auth-js` ignores `settings.storage` when `persistSession`
+   * is `false` and falls back to an internal `memoryStorage`, which leaves the
+   * caller's `storage` empty. Setting `persistSession: true` here routes PKCE
+   * code-verifier reads/writes to the request-isolated `storage` adapter while
+   * keeping `autoRefreshToken` and `detectSessionInUrl` disabled.
+   */
+  createIsolatedPkceClient(storage: SupportedStorage): SupabaseClient {
+    return createClient(this.url, this.publishableKey, {
+      auth: {
+        ...SERVER_ONLY_AUTH_OPTIONS.auth,
+        persistSession: true,
+        flowType: 'pkce',
+        storage,
+      },
+    });
   }
 
   getPublicClient(): SupabaseClient {

@@ -89,7 +89,7 @@ export function AnalyticsKpiCards({
     },
     {
       id: "estimated-plan-value",
-      label: "Estimated annual plan",
+      label: "Estimated subscriptions",
       value: `₹${estimatedAnnualPlanValueInr.toLocaleString("en-IN")}`,
       subtitle: `${eligibleStudents.toLocaleString("en-IN")} eligible × ₹${ratePerStudentInr}`,
       icon: IndianRupee,

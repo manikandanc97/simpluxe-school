@@ -17,7 +17,7 @@ import { TenantGuard } from '../tenant/tenant.guard.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
-import { LoginDto, RefreshDto, SetupPasswordDto } from './dto/auth.dto.js';
+import { LoginDto, OAuthCallbackDto, OAuthStartDto, RefreshDto, SetupPasswordDto, } from './dto/auth.dto.js';
 let AuthController = class AuthController {
     authService;
     constructor(authService) {
@@ -31,6 +31,12 @@ let AuthController = class AuthController {
     }
     async setupPassword(dto) {
         return this.authService.setupPassword(dto);
+    }
+    async startGoogleOAuth(dto) {
+        return this.authService.startGoogleOAuth(dto);
+    }
+    async completeGoogleOAuth(dto) {
+        return this.authService.completeGoogleOAuth(dto);
     }
     async logout(authorization) {
         const token = typeof authorization === 'string' &&
@@ -81,6 +87,26 @@ __decorate([
     __metadata("design:paramtypes", [SetupPasswordDto]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "setupPassword", null);
+__decorate([
+    Post('oauth/google/start'),
+    HttpCode(HttpStatus.OK),
+    UseGuards(ThrottlerGuard),
+    Throttle({ auth: { limit: 20, ttl: 60_000 } }),
+    __param(0, Body()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [OAuthStartDto]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "startGoogleOAuth", null);
+__decorate([
+    Post('oauth/google/callback'),
+    HttpCode(HttpStatus.OK),
+    UseGuards(ThrottlerGuard),
+    Throttle({ auth: { limit: 20, ttl: 60_000 } }),
+    __param(0, Body()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [OAuthCallbackDto]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "completeGoogleOAuth", null);
 __decorate([
     Post('logout'),
     HttpCode(HttpStatus.OK),

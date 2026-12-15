@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { getApiBaseUrl } from "./bff-config";
+import type { OAuthPortal } from "./session-cookies";
 
 export interface BackendAuthSessionPayload {
   accessToken: string;
@@ -58,15 +59,20 @@ export async function callBackendRefresh(
   }
 
   const promise = (async (): Promise<BackendSessionResponse> => {
-    const response = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        refreshToken,
-        ...(schoolId ? { schoolId } : {}),
-      }),
-      cache: "no-store",
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          refreshToken,
+          ...(schoolId ? { schoolId } : {}),
+        }),
+        cache: "no-store",
+      });
+    } catch {
+      return { status: 503, data: null };
+    }
 
     if (!response.ok) {
       return { status: response.status, data: null };
@@ -96,11 +102,16 @@ export async function callBackendSession(
     headers["x-school-id"] = schoolId;
   }
 
-  const response = await fetch(`${getApiBaseUrl()}/auth/session`, {
-    method: "GET",
-    headers,
-    cache: "no-store",
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${getApiBaseUrl()}/auth/session`, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+    });
+  } catch {
+    return { status: 503, data: null };
+  }
 
   if (!response.ok) {
     return { status: response.status, data: null };
@@ -140,4 +151,52 @@ export async function callBackendSetupPassword(body: {
     cache: "no-store",
   });
   return { status: response.status, success: response.ok };
+}
+
+export interface BackendOAuthStartPayload {
+  authorizationUrl: string;
+  flowId: string;
+  state: string;
+  expiresInSeconds: number;
+}
+
+export async function callBackendGoogleOAuthStart(body: {
+  redirectTo: string;
+  portal: OAuthPortal;
+  schoolId?: string;
+}): Promise<{ status: number; data: BackendOAuthStartPayload | null }> {
+  const response = await fetch(`${getApiBaseUrl()}/auth/oauth/google/start`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    return { status: response.status, data: null };
+  }
+
+  const data = (await response.json()) as BackendOAuthStartPayload;
+  return { status: response.status, data };
+}
+
+export async function callBackendGoogleOAuthCallback(body: {
+  code: string;
+  flowId: string;
+  state: string;
+  schoolId?: string;
+}): Promise<BackendSessionResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/auth/oauth/google/callback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    return { status: response.status, data: null };
+  }
+
+  const data = (await response.json()) as BackendAuthSessionPayload;
+  return { status: response.status, data };
 }

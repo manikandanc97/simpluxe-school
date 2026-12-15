@@ -167,6 +167,7 @@ export function SuperAdminAnalytics({
 
       <AnalyticsCollectionsAndStatus
         statusDistribution={data.summary.statusDistribution}
+        eligibleStudents={data.summary.eligibleStudents}
       />
 
       <AnalyticsLocationDistribution

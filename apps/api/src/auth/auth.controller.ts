@@ -16,7 +16,13 @@ import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import type { AuthenticatedUser } from './auth.types.js';
 import { CurrentUser } from './current-user.decorator.js';
-import { LoginDto, RefreshDto, SetupPasswordDto } from './dto/auth.dto.js';
+import {
+  LoginDto,
+  OAuthCallbackDto,
+  OAuthStartDto,
+  RefreshDto,
+  SetupPasswordDto,
+} from './dto/auth.dto.js';
 
 @Controller('auth')
 export class AuthController {
@@ -44,6 +50,22 @@ export class AuthController {
   @Throttle({ auth: { limit: 5, ttl: 60_000 } })
   async setupPassword(@Body() dto: SetupPasswordDto) {
     return this.authService.setupPassword(dto);
+  }
+
+  @Post('oauth/google/start')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ auth: { limit: 20, ttl: 60_000 } })
+  async startGoogleOAuth(@Body() dto: OAuthStartDto) {
+    return this.authService.startGoogleOAuth(dto);
+  }
+
+  @Post('oauth/google/callback')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ auth: { limit: 20, ttl: 60_000 } })
+  async completeGoogleOAuth(@Body() dto: OAuthCallbackDto) {
+    return this.authService.completeGoogleOAuth(dto);
   }
 
   @Post('logout')
